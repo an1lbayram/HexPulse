@@ -2,29 +2,34 @@
 
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const path = require('node:path');
 const test = require('node:test');
+const { pathToFileURL } = require('node:url');
 const mainPath = require.resolve('../../src/main');
-const handlers = new Map();
 let scanCalls = 0;
 let updateCalls = 0;
 
-test('main IPC rejects untrusted frames and runs scan/update only for trusted renderer', async () => {
-  const mainFrame = { url: 'http://127.0.0.1:5173/' };
+async function bootMain({ args = [], isPackaged = false, rendererUrl }) {
+  const handlers = new Map();
+  const mainFrame = { url: rendererUrl };
   const webContents = {
     mainFrame,
     send() {},
     setWindowOpenHandler() {},
     on() {},
   };
+  let loadedUrl;
+  let loadedFile;
   class BrowserWindow {
     constructor() { this.webContents = webContents; }
-    loadURL() {}
+    loadURL(url) { loadedUrl = url; }
+    loadFile(file) { loadedFile = file; }
     on() {}
     isDestroyed() { return false; }
   }
   const electron = {
     app: {
-      isPackaged: false,
+      isPackaged,
       whenReady: () => Promise.resolve(),
       on() {},
       getPath() { throw new Error('test logger uses console only'); },
@@ -35,6 +40,7 @@ test('main IPC rejects untrusted frames and runs scan/update only for trusted re
   };
   const mainModule = require.resolve('../../src/main');
   const originalLoad = Module._load;
+  const originalArgv = process.argv;
   Module._load = function load(request, parent, isMain) {
     if (request === 'electron' && parent?.filename === mainModule) return electron;
     if (request === './core/detector' && parent?.filename === mainModule) {
@@ -49,14 +55,25 @@ test('main IPC rejects untrusted frames and runs scan/update only for trusted re
     if (request === './core/logger' && parent?.filename === mainModule) return { info() {}, warn() {}, error() {} };
     return originalLoad.call(this, request, parent, isMain);
   };
+  process.argv = [...originalArgv, ...args];
   try {
     delete require.cache[mainPath];
     require(mainPath);
   } finally {
     Module._load = originalLoad;
+    process.argv = originalArgv;
   }
 
   await new Promise((resolve) => setImmediate(resolve));
+  return { handlers, mainFrame, webContents, loadedUrl, loadedFile };
+}
+
+test('main IPC rejects untrusted frames and runs scan/update only for the dev renderer', async () => {
+  const { handlers, mainFrame, webContents, loadedUrl } = await bootMain({
+    args: ['--dev'],
+    rendererUrl: 'http://127.0.0.1:5173/',
+  });
+  assert.equal(loadedUrl, 'http://127.0.0.1:5173');
   const scan = handlers.get('tools:scan');
   const update = handlers.get('tools:update');
   assert.ok(scan);
@@ -75,4 +92,14 @@ test('main IPC rejects untrusted frames and runs scan/update only for trusted re
   });
   assert.equal(updateCalls, 1);
   await assert.rejects(update(event, [42]), /seçimi geçersiz/);
+});
+
+test('unpackaged npm start loads the built renderer instead of the dev server', async () => {
+  const rendererPath = path.resolve(path.dirname(mainPath), '..', 'dist', 'index.html');
+  const { loadedUrl, loadedFile } = await bootMain({
+    rendererUrl: pathToFileURL(rendererPath).href,
+  });
+
+  assert.equal(loadedUrl, undefined);
+  assert.equal(loadedFile, rendererPath);
 });

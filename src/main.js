@@ -7,7 +7,7 @@ const { updateTools } = require('./core/updater');
 const logger = require('./core/logger');
 
 const currentDirectory = __dirname;
-const isDevelopment = !app.isPackaged;
+const isDevelopment = !app.isPackaged && process.argv.includes('--dev');
 const rendererPath = join(currentDirectory, '..', 'dist', 'index.html');
 let mainWindow;
 let latestScan = null;
