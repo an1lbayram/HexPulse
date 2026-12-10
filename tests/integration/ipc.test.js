@@ -1,0 +1,78 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const test = require('node:test');
+const mainPath = require.resolve('../../src/main');
+const handlers = new Map();
+let scanCalls = 0;
+let updateCalls = 0;
+
+test('main IPC rejects untrusted frames and runs scan/update only for trusted renderer', async () => {
+  const mainFrame = { url: 'http://127.0.0.1:5173/' };
+  const webContents = {
+    mainFrame,
+    send() {},
+    setWindowOpenHandler() {},
+    on() {},
+  };
+  class BrowserWindow {
+    constructor() { this.webContents = webContents; }
+    loadURL() {}
+    on() {}
+    isDestroyed() { return false; }
+  }
+  const electron = {
+    app: {
+      isPackaged: false,
+      whenReady: () => Promise.resolve(),
+      on() {},
+      getPath() { throw new Error('test logger uses console only'); },
+      getVersion: () => '1.0.0',
+    },
+    BrowserWindow,
+    ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
+  };
+  const mainModule = require.resolve('../../src/main');
+  const originalLoad = Module._load;
+  Module._load = function load(request, parent, isMain) {
+    if (request === 'electron' && parent?.filename === mainModule) return electron;
+    if (request === './core/detector' && parent?.filename === mainModule) {
+      return { scanForUpdates: async () => {
+        scanCalls += 1;
+        return { tools: [], updates: [{ packageId: 'Vendor.Product' }] };
+      } };
+    }
+    if (request === './core/updater' && parent?.filename === mainModule) {
+      return { updateTools: async (ids) => { updateCalls += 1; return { ids, succeeded: 1, failed: 0 }; } };
+    }
+    if (request === './core/logger' && parent?.filename === mainModule) return { info() {}, warn() {}, error() {} };
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    delete require.cache[mainPath];
+    require(mainPath);
+  } finally {
+    Module._load = originalLoad;
+  }
+
+  await new Promise((resolve) => setImmediate(resolve));
+  const scan = handlers.get('tools:scan');
+  const update = handlers.get('tools:update');
+  assert.ok(scan);
+  assert.ok(update);
+  await assert.rejects(scan({ sender: {}, senderFrame: mainFrame }), /Unauthorized IPC sender/);
+  await assert.rejects(scan({ sender: webContents, senderFrame: { url: 'https://attacker.example/' } }), /Unauthorized IPC sender/);
+  assert.equal(scanCalls, 0);
+
+  const event = { sender: webContents, senderFrame: mainFrame };
+  const result = await scan(event);
+  assert.equal(result.updates[0].packageId, 'Vendor.Product');
+  assert.deepEqual(await update(event, ['winget:Vendor.Product']), {
+    ids: ['winget:Vendor.Product'],
+    succeeded: 1,
+    failed: 0,
+  });
+  assert.equal(updateCalls, 1);
+  await assert.rejects(update(event, [42]), /seçimi geçersiz/);
+});

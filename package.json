@@ -1,0 +1,24 @@
+{
+  "name": "hexpulse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HexPulse desktop application",
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on tcp:5173 && electron .\"",
+    "build": "vite build",
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^34.0.0",
+    "vite": "^6.1.0",
+    "wait-on": "^8.0.2"
+  }
+}

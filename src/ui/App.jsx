@@ -1,0 +1,148 @@
+import { useEffect, useMemo, useState } from 'react';
+import ActivityLog from './components/ActivityLog.jsx';
+import DeveloperTools from './components/DeveloperTools.jsx';
+import OperationStatus from './components/OperationStatus.jsx';
+import UpdatesTable from './components/UpdatesTable.jsx';
+
+function getErrorMessage(error) {
+  return error instanceof Error ? error.message : 'Beklenmeyen bir hata oluştu.';
+}
+
+export default function App() {
+  const [version, setVersion] = useState('…');
+  const [tools, setTools] = useState([]);
+  const [updates, setUpdates] = useState([]);
+  const [selected, setSelected] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [warning, setWarning] = useState('');
+  const [summary, setSummary] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+
+  useEffect(() => {
+    window.hexpulse.app.getVersion()
+      .then(setVersion)
+      .catch(() => setVersion('—'));
+
+    return window.hexpulse.tools.onProgress((event) => {
+      if (typeof event?.message === 'string') {
+        setLogs((items) => [...items.slice(-249), event.message.trimEnd()].filter(Boolean));
+      }
+      if (event?.phase === 'scan' || event?.phase?.startsWith('update')) {
+        setProgress(event);
+      }
+    });
+  }, []);
+
+  async function scan() {
+    setBusy(true);
+    setSummary(null);
+    setWarning('');
+    setLogs([]);
+    setProgress({ phase: 'scan', message: 'Tarama başlatılıyor…' });
+    try {
+      const result = await window.hexpulse.tools.scan();
+      const foundUpdates = result.updates || [];
+      setTools(result.tools || []);
+      setUpdates(foundUpdates);
+      setSelected(foundUpdates.map((item) => item.id));
+      setWarning(result.warning || '');
+      setProgress(null);
+    } catch (error) {
+      setWarning(getErrorMessage(error));
+      setProgress(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function update(ids) {
+    if (!ids.length) return;
+    setBusy(true);
+    setSummary(null);
+    setWarning('');
+    setProgress({ phase: 'update-start', current: 0, total: ids.length });
+    try {
+      setSummary(await window.hexpulse.tools.update(ids));
+    } catch (error) {
+      setWarning(getErrorMessage(error));
+      setProgress(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggle(id) {
+    setSelected((items) => items.includes(id)
+      ? items.filter((item) => item !== id)
+      : [...items, id]);
+  }
+
+  function toggleAll() {
+    const allSelected = updates.length > 0 && updates.every((item) => selectedSet.has(item.id));
+    setSelected(allSelected ? [] : updates.map((item) => item.id));
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#" aria-label="HexPulse ana sayfa">
+          <span className="brand-mark" aria-hidden="true">H</span>
+          <span>HexPulse</span>
+        </a>
+        <span className="version-pill">Sürüm {version}</span>
+      </header>
+
+      <div className="dashboard">
+        <section className="hero">
+          <div className="hero-copy">
+            <p className="eyebrow"><span className="live-dot" /> SİSTEM BAKIMI</p>
+            <h1>Her şey güncel<br /><span>ve kontrol altında.</span></h1>
+            <p className="hero-description">
+              Uygulamalarınızı tarayın, bekleyen güncellemeleri görün ve tek tıkla yükleyin.
+            </p>
+          </div>
+          <button className="button button-primary scan-button" onClick={scan} disabled={busy}>
+            <span aria-hidden="true">{busy ? '◌' : '↻'}</span>
+            {busy ? 'İşlem sürüyor…' : 'Şimdi tara'}
+          </button>
+        </section>
+
+        {warning && <div className="notice" role="alert">{warning}</div>}
+
+        <div className="overview">
+          <article className="overview-card">
+            <span className="overview-icon icon-green" aria-hidden="true">↻</span>
+            <div><span className="overview-label">Güncelleme bekliyor</span><strong>{updates.length}</strong></div>
+          </article>
+          <article className="overview-card">
+            <span className="overview-icon icon-blue" aria-hidden="true">⌘</span>
+            <div><span className="overview-label">Geliştirici aracı</span><strong>{tools.filter((tool) => tool.installed).length}<small> / {tools.length || 6}</small></strong></div>
+          </article>
+          <article className="overview-card">
+            <span className="overview-icon icon-violet" aria-hidden="true">✓</span>
+            <div><span className="overview-label">Seçili güncelleme</span><strong>{selected.length}</strong></div>
+          </article>
+        </div>
+
+        <UpdatesTable
+          updates={updates}
+          selectedSet={selectedSet}
+          busy={busy}
+          onToggle={toggle}
+          onToggleAll={toggleAll}
+          onUpdate={() => update(selected)}
+        />
+        <DeveloperTools tools={tools} />
+        <OperationStatus busy={busy} progress={progress} summary={summary} />
+        <ActivityLog logs={logs} />
+
+        <footer className="app-footer">
+          <span>HexPulse · Yerel sistem bakım aracı</span>
+          <span>Winget yönetici onayı gerektirebilir</span>
+        </footer>
+      </div>
+    </main>
+  );
+}

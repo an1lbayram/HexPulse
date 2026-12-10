@@ -1,0 +1,68 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { createRequire } = require('node:module');
+const test = require('node:test');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const esbuild = require('esbuild');
+
+async function loadComponent(relativePath, imports = {}) {
+  const absolutePath = path.join(__dirname, '..', '..', 'src', 'ui', relativePath);
+  const source = await fs.readFile(absolutePath, 'utf8');
+  const transformed = await esbuild.transform(source, { loader: 'jsx', format: 'cjs' });
+  const loadedModule = { exports: {} };
+  const nativeRequire = createRequire(absolutePath);
+  const localRequire = (specifier) => Object.hasOwn(imports, specifier) ? imports[specifier] : nativeRequire(specifier);
+  new Function('require', 'module', 'exports', 'React', transformed.code)(localRequire, loadedModule, loadedModule.exports, React);
+  return loadedModule.exports.default;
+}
+
+test('updates table presents empty state and selected update controls', async () => {
+  const UpdatesTable = await loadComponent('components/UpdatesTable.jsx');
+  const empty = renderToStaticMarkup(React.createElement(UpdatesTable, {
+    updates: [], selectedSet: new Set(), busy: false, onToggle() {}, onToggleAll() {}, onUpdate() {},
+  }));
+  assert.match(empty, /Tarama başlattığınızda/);
+
+  const table = renderToStaticMarkup(React.createElement(UpdatesTable, {
+    updates: [{ id: 'winget:Vendor.Product', name: 'Editor', packageId: 'Vendor.Product', version: '1.0', available: '2.0' }],
+    selectedSet: new Set(['winget:Vendor.Product']),
+    busy: false,
+    onToggle() {},
+    onToggleAll() {},
+    onUpdate() {},
+  }));
+  assert.match(table, /Vendor\.Product/);
+  assert.match(table, /Seçilenleri güncelle/);
+  assert.match(table, /checked=""/);
+});
+
+test('operation panel communicates progress and update failure details', async () => {
+  const OperationStatus = await loadComponent('components/OperationStatus.jsx');
+  const markup = renderToStaticMarkup(React.createElement(OperationStatus, {
+    busy: true,
+    progress: { phase: 'update', current: 1, total: 2, message: 'Paket güncelleniyor' },
+    summary: { succeeded: 1, failed: 1, errors: [{ packageId: 'Vendor.Product', error: 'Install failed' }] },
+  }));
+  assert.match(markup, /Güncelleme tamamlandı/);
+  assert.match(markup, /50%/);
+  assert.match(markup, /Vendor\.Product: Install failed/);
+  assert.match(markup, /has-errors/);
+});
+
+test('application renders the initial scan and maintenance dashboard', async () => {
+  const App = await loadComponent('App.jsx', {
+    './components/ActivityLog.jsx': await loadComponent('components/ActivityLog.jsx'),
+    './components/DeveloperTools.jsx': await loadComponent('components/DeveloperTools.jsx'),
+    './components/OperationStatus.jsx': await loadComponent('components/OperationStatus.jsx'),
+    './components/UpdatesTable.jsx': await loadComponent('components/UpdatesTable.jsx'),
+  });
+  const markup = renderToStaticMarkup(React.createElement(App));
+  assert.match(markup, /HexPulse/);
+  assert.match(markup, /Şimdi tara/);
+  assert.match(markup, /Güncellemeler/);
+  assert.match(markup, /Geliştirici araçları/);
+});
