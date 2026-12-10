@@ -10,23 +10,21 @@ function getErrorMessage(error) {
 
 export default function App() {
   const desktopApi = typeof window === 'undefined' ? null : window.hexpulse;
-  const [version, setVersion] = useState('…');
+  const [version, setVersion] = useState(desktopApi ? '…' : '—');
   const [tools, setTools] = useState([]);
   const [updates, setUpdates] = useState([]);
   const [selected, setSelected] = useState([]);
   const [logs, setLogs] = useState([]);
-  const [warning, setWarning] = useState('');
+  const [warning, setWarning] = useState(desktopApi
+    ? ''
+    : 'Tarama ve güncelleme işlemleri yalnızca Windows masaüstü uygulamasında kullanılabilir.');
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   useEffect(() => {
-    if (!desktopApi) {
-      setVersion('—');
-      setWarning('Tarama ve güncelleme işlemleri yalnızca Windows masaüstü uygulamasında kullanılabilir.');
-      return undefined;
-    }
+    if (!desktopApi) return undefined;
 
     desktopApi.app.getVersion()
       .then(setVersion)

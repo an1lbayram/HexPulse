@@ -90,5 +90,6 @@ test('application stays visible in a browser without the Electron bridge', async
   const App = await loadApp();
   const markup = renderApp(App, false);
   assert.match(markup, /Güncellemeler/);
+  assert.match(markup, /Tarama ve güncelleme işlemleri yalnızca Windows masaüstü uygulamasında kullanılabilir/);
   assert.match(markup, /disabled=""/);
 });
