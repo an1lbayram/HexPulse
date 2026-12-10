@@ -33,7 +33,7 @@ async function bootMain({ args = [], isPackaged = false, rendererUrl }) {
       whenReady: () => Promise.resolve(),
       on() {},
       getPath() { throw new Error('test logger uses console only'); },
-      getVersion: () => '1.0.0',
+      getVersion: () => '1.1.0',
     },
     BrowserWindow,
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
