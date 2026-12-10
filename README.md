@@ -40,9 +40,7 @@ Winget kullanılamıyorsa Windows App Installer kurulumunu ve Winget kaynakları
 | `npm run dev` | Vite ve Electron'u geliştirme modunda başlatır |
 | `npm test` | Otomatik testleri çalıştırır |
 | `npm run build` | Arayüzü `dist` klasörüne derler |
-| `npm start` | Derlenmiş arayüzü Electron'da açar |
-
-`npm start` komutundan önce `npm run build` çalıştırılmalıdır.
+| `npm start` | Arayüzü derleyip Electron'da açar |
 
 ## Vercel
 
