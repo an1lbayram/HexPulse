@@ -5,6 +5,7 @@ const Module = require('node:module');
 const test = require('node:test');
 const { EventEmitter } = require('node:events');
 const { IPC_CHANNELS, INVOKE_CHANNELS } = require('../../src/utils/ipcChannels');
+const preloadPath = require.resolve('../../src/preload');
 
 test('preload exposes only named invokes and removes its wrapped progress listener', async () => {
   const ipc = new EventEmitter();
@@ -12,17 +13,21 @@ test('preload exposes only named invokes and removes its wrapped progress listen
   let exposed;
   const originalLoad = Module._load;
   Module._load = function load(request, parent, isMain) {
-    if (request === 'electron' && parent?.filename.endsWith(`${require('node:path').sep}src${require('node:path').sep}preload.js`)) {
-      return { contextBridge: { exposeInMainWorld: (name, value) => { exposed = { name, value }; } }, ipcRenderer: ipc };
+    if (parent?.filename === preloadPath) {
+      if (request !== 'electron') throw new Error('Sandboxed preloads cannot require local modules.');
+      return {
+        contextBridge: { exposeInMainWorld: (name, value) => { exposed = { name, value }; } },
+        ipcRenderer: ipc,
+      };
     }
     return originalLoad.call(this, request, parent, isMain);
   };
   try {
-    delete require.cache[require.resolve('../../src/preload')];
-    require('../../src/preload');
+    delete require.cache[preloadPath];
+    require(preloadPath);
   } finally {
     Module._load = originalLoad;
-    delete require.cache[require.resolve('../../src/preload')];
+    delete require.cache[preloadPath];
   }
 
   assert.equal(exposed.name, 'hexpulse');

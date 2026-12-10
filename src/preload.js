@@ -1,5 +1,17 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const { IPC_CHANNELS, INVOKE_CHANNELS } = require('./utils/ipcChannels');
+
+// Sandboxed preloads cannot require local modules, so keep these in sync with utils/ipcChannels.js.
+const IPC_CHANNELS = Object.freeze({
+  APP_GET_VERSION: 'app:get-version',
+  TOOLS_SCAN: 'tools:scan',
+  TOOLS_UPDATE: 'tools:update',
+  TOOLS_PROGRESS: 'tools:progress',
+});
+const INVOKE_CHANNELS = Object.freeze([
+  IPC_CHANNELS.APP_GET_VERSION,
+  IPC_CHANNELS.TOOLS_SCAN,
+  IPC_CHANNELS.TOOLS_UPDATE,
+]);
 
 const allowedChannels = new Set(INVOKE_CHANNELS);
 
