@@ -132,6 +132,9 @@ input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: var
 .log-indicator span { width: 6px; height: 6px; }
 .log-panel pre { max-height: 220px; overflow: auto; margin: 0; padding: 14px; border: 1px solid #1b2630; border-radius: 8px; background: #0a1016; color: #9caaba; font-family: "DM Mono", ui-monospace, Consolas, monospace; font-size: 10px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 21px; padding: 0 3px; color: #566472; font-size: 10px; }
+.scroll-up-button { position: fixed; z-index: 3; right: 24px; bottom: 24px; display: grid; width: 46px; height: 46px; place-items: center; border: 1px solid rgba(163, 230, 53, .45); border-radius: 50%; background: var(--green); color: #1a2511; box-shadow: 0 8px 26px rgba(0, 0, 0, .35); font-size: 24px; line-height: 1; opacity: 0; transform: translateY(8px); visibility: hidden; pointer-events: none; transition: opacity .18s ease, transform .18s ease, visibility .18s; }
+.scroll-up-button.is-visible { opacity: 1; transform: translateY(0); visibility: visible; pointer-events: auto; }
+.scroll-up-button:hover { border-color: #b8f45e; background: #b8f45e; }
 
 @media (max-width: 760px) {
   .topbar { height: 60px; padding: 0 20px; }
@@ -156,6 +159,7 @@ input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: var
   .panel { padding: 15px 13px; }
   .tool-grid { grid-template-columns: 1fr; }
   .app-footer { flex-direction: column; }
+  .scroll-up-button { right: 16px; bottom: 16px; width: 44px; height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

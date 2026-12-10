@@ -21,6 +21,7 @@ export default function App() {
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   useEffect(() => {
@@ -39,6 +40,13 @@ export default function App() {
       }
     });
   }, [desktopApi]);
+
+  useEffect(() => {
+    const updateScrollButton = () => setShowScrollTop(window.scrollY > 320);
+    updateScrollButton();
+    window.addEventListener('scroll', updateScrollButton, { passive: true });
+    return () => window.removeEventListener('scroll', updateScrollButton);
+  }, []);
 
   async function scan() {
     if (!desktopApi) return;
@@ -88,6 +96,11 @@ export default function App() {
   function toggleAll() {
     const allSelected = updates.length > 0 && updates.every((item) => selectedSet.has(item.id));
     setSelected(allSelected ? [] : updates.map((item) => item.id));
+  }
+
+  function scrollToTop() {
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    window.scrollTo({ top: 0, behavior });
   }
 
   return (
@@ -160,6 +173,16 @@ export default function App() {
           <span>Winget yönetici onayı gerektirebilir</span>
         </footer>
       </div>
+      <button
+        className={`scroll-up-button${showScrollTop ? ' is-visible' : ''}`}
+        type="button"
+        aria-label="Sayfanın başına dön"
+        aria-hidden={!showScrollTop}
+        tabIndex={showScrollTop ? 0 : -1}
+        onClick={scrollToTop}
+      >
+        <span aria-hidden="true">↑</span>
+      </button>
     </main>
   );
 }
