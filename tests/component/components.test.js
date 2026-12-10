@@ -20,6 +20,28 @@ async function loadComponent(relativePath, imports = {}) {
   return loadedModule.exports.default;
 }
 
+async function loadApp() {
+  return loadComponent('App.jsx', {
+    './components/ActivityLog.jsx': await loadComponent('components/ActivityLog.jsx'),
+    './components/DeveloperTools.jsx': await loadComponent('components/DeveloperTools.jsx'),
+    './components/OperationStatus.jsx': await loadComponent('components/OperationStatus.jsx'),
+    './components/UpdatesTable.jsx': await loadComponent('components/UpdatesTable.jsx'),
+  });
+}
+
+function renderApp(App, hasDesktopBridge) {
+  const previousWindow = global.window;
+  if (hasDesktopBridge) global.window = { hexpulse: {} };
+  else delete global.window;
+
+  try {
+    return renderToStaticMarkup(React.createElement(App));
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else global.window = previousWindow;
+  }
+}
+
 test('updates table presents empty state and selected update controls', async () => {
   const UpdatesTable = await loadComponent('components/UpdatesTable.jsx');
   const empty = renderToStaticMarkup(React.createElement(UpdatesTable, {
@@ -54,15 +76,17 @@ test('operation panel communicates progress and update failure details', async (
 });
 
 test('application renders the initial scan and maintenance dashboard', async () => {
-  const App = await loadComponent('App.jsx', {
-    './components/ActivityLog.jsx': await loadComponent('components/ActivityLog.jsx'),
-    './components/DeveloperTools.jsx': await loadComponent('components/DeveloperTools.jsx'),
-    './components/OperationStatus.jsx': await loadComponent('components/OperationStatus.jsx'),
-    './components/UpdatesTable.jsx': await loadComponent('components/UpdatesTable.jsx'),
-  });
-  const markup = renderToStaticMarkup(React.createElement(App));
+  const App = await loadApp();
+  const markup = renderApp(App, true);
   assert.match(markup, /HexPulse/);
   assert.match(markup, /Şimdi tara/);
   assert.match(markup, /Güncellemeler/);
   assert.match(markup, /Geliştirici araçları/);
+});
+
+test('application stays visible in a browser without the Electron bridge', async () => {
+  const App = await loadApp();
+  const markup = renderApp(App, false);
+  assert.match(markup, /Güncellemeler/);
+  assert.match(markup, /disabled=""/);
 });

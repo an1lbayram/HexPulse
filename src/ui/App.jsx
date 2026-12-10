@@ -9,6 +9,7 @@ function getErrorMessage(error) {
 }
 
 export default function App() {
+  const desktopApi = typeof window === 'undefined' ? null : window.hexpulse;
   const [version, setVersion] = useState('…');
   const [tools, setTools] = useState([]);
   const [updates, setUpdates] = useState([]);
@@ -21,11 +22,17 @@ export default function App() {
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   useEffect(() => {
-    window.hexpulse.app.getVersion()
+    if (!desktopApi) {
+      setVersion('—');
+      setWarning('Tarama ve güncelleme işlemleri yalnızca Windows masaüstü uygulamasında kullanılabilir.');
+      return undefined;
+    }
+
+    desktopApi.app.getVersion()
       .then(setVersion)
       .catch(() => setVersion('—'));
 
-    return window.hexpulse.tools.onProgress((event) => {
+    return desktopApi.tools.onProgress((event) => {
       if (typeof event?.message === 'string') {
         setLogs((items) => [...items.slice(-249), event.message.trimEnd()].filter(Boolean));
       }
@@ -33,16 +40,17 @@ export default function App() {
         setProgress(event);
       }
     });
-  }, []);
+  }, [desktopApi]);
 
   async function scan() {
+    if (!desktopApi) return;
     setBusy(true);
     setSummary(null);
     setWarning('');
     setLogs([]);
     setProgress({ phase: 'scan', message: 'Tarama başlatılıyor…' });
     try {
-      const result = await window.hexpulse.tools.scan();
+      const result = await desktopApi.tools.scan();
       const foundUpdates = result.updates || [];
       setTools(result.tools || []);
       setUpdates(foundUpdates);
@@ -58,13 +66,13 @@ export default function App() {
   }
 
   async function update(ids) {
-    if (!ids.length) return;
+    if (!desktopApi || !ids.length) return;
     setBusy(true);
     setSummary(null);
     setWarning('');
     setProgress({ phase: 'update-start', current: 0, total: ids.length });
     try {
-      setSummary(await window.hexpulse.tools.update(ids));
+      setSummary(await desktopApi.tools.update(ids));
     } catch (error) {
       setWarning(getErrorMessage(error));
       setProgress(null);
@@ -103,7 +111,7 @@ export default function App() {
               Uygulamalarınızı tarayın, bekleyen güncellemeleri görün ve tek tıkla yükleyin.
             </p>
           </div>
-          <button className="button button-primary scan-button" onClick={scan} disabled={busy}>
+          <button className="button button-primary scan-button" onClick={scan} disabled={!desktopApi || busy}>
             <span aria-hidden="true">{busy ? '◌' : '↻'}</span>
             {busy ? 'İşlem sürüyor…' : 'Şimdi tara'}
           </button>

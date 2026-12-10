@@ -44,6 +44,10 @@ Winget kullanılamıyorsa Windows App Installer kurulumunu ve Winget kaynakları
 
 `npm start` komutundan önce `npm run build` çalıştırılmalıdır.
 
+## Vercel
+
+Vercel Web Analytics ve Speed Insights yalnızca Vercel üzerinde oluşturulan web derlemelerinde etkinleşir. Yerel ve Electron derlemeleri telemetri göndermez. Veri toplamak için Vercel proje ayarlarından iki özelliği de etkinleştirip projeyi yeniden dağıtın. Tarayıcı arayüzü sistem taraması yapmaz; güncelleme işlemleri Windows masaüstü uygulamasında kullanılabilir.
+
 ## Proje yapısı
 
 - `src/main.js`, `src/preload.js`, `src/utils/`: Electron ana süreci, preload köprüsü ve yardımcılar
