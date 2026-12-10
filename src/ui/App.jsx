@@ -95,10 +95,21 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="HexPulse ana sayfa">
+        <div className="brand">
           <span className="brand-mark" aria-hidden="true">H</span>
-          <span>HexPulse</span>
-        </a>
+          <div className="brand-copy">
+            <a className="brand-name" href="#" aria-label="HexPulse ana sayfa">HexPulse</a>
+            <a
+              className="creator-link"
+              href="https://an1lbayram.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Created by an1lbayram"
+            >
+              &lt;Created by an1lbayram/&gt;
+            </a>
+          </div>
+        </div>
         <span className="version-pill">Sürüm {version}</span>
       </header>
 

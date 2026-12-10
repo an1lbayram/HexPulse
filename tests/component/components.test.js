@@ -82,6 +82,8 @@ test('application renders the initial scan and maintenance dashboard', async () 
   assert.match(markup, /Şimdi tara/);
   assert.match(markup, /Güncellemeler/);
   assert.match(markup, /Geliştirici araçları/);
+  assert.match(markup, /&lt;Created by an1lbayram\/&gt;/);
+  assert.match(markup, /href="https:\/\/an1lbayram\.vercel\.app"/);
 });
 
 test('application stays visible in a browser without the Electron bridge', async () => {
