@@ -97,15 +97,15 @@ export default function App() {
       <div className="dashboard">
         <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow">WINDOWS <span aria-hidden="true">/</span> WINGET</p>
-            <h1>Yüklü uygulamalar<br /><span>için güncellemeler.</span></h1>
+            <p className="eyebrow"><span className="live-dot" /> SİSTEM BAKIMI</p>
+            <h1>Her şey güncel<br /><span>ve kontrol altında.</span></h1>
             <p className="hero-description">
-              Winget'in bulduğu sürümleri gözden geçirin; yalnızca seçtiklerinizi yükleyin.
+              Uygulamalarınızı tarayın, bekleyen güncellemeleri görün ve tek tıkla yükleyin.
             </p>
           </div>
           <button className="button button-primary scan-button" onClick={scan} disabled={busy}>
             <span aria-hidden="true">{busy ? '◌' : '↻'}</span>
-            {busy ? 'İşlem sürüyor…' : 'Güncellemeleri tara'}
+            {busy ? 'İşlem sürüyor…' : 'Şimdi tara'}
           </button>
         </section>
 

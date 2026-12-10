@@ -1,1 +1,3 @@
-﻿@AGENTS.md
+# Claude Code guidance
+
+@AGENTS.md

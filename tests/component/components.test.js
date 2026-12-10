@@ -62,7 +62,7 @@ test('application renders the initial scan and maintenance dashboard', async () 
   });
   const markup = renderToStaticMarkup(React.createElement(App));
   assert.match(markup, /HexPulse/);
-  assert.match(markup, /Güncellemeleri tara/);
+  assert.match(markup, /Şimdi tara/);
   assert.match(markup, /Güncellemeler/);
   assert.match(markup, /Geliştirici araçları/);
 });
