@@ -50,7 +50,7 @@ test('updates table presents empty state and selected update controls', async ()
   assert.match(empty, /Tarama başlattığınızda/);
 
   const table = renderToStaticMarkup(React.createElement(UpdatesTable, {
-    updates: [{ id: 'winget:Vendor.Product', name: 'Editor', packageId: 'Vendor.Product', version: '1.0', available: '2.0' }],
+    updates: [{ id: 'winget:Vendor.Product', name: 'Editor', packageId: 'Vendor.Product', version: '1.0', available: '2.0', provider: 'winget' }],
     selectedSet: new Set(['winget:Vendor.Product']),
     busy: false,
     onToggle() {},
@@ -58,6 +58,7 @@ test('updates table presents empty state and selected update controls', async ()
     onUpdate() {},
   }));
   assert.match(table, /Vendor\.Product/);
+  assert.match(table, /Winget/);
   assert.match(table, /Seçilenleri güncelle/);
   assert.match(table, /checked=""/);
 });
@@ -66,11 +67,25 @@ test('operation panel communicates progress and update failure details', async (
   const OperationStatus = await loadComponent('components/OperationStatus.jsx');
   const markup = renderToStaticMarkup(React.createElement(OperationStatus, {
     busy: true,
-    progress: { phase: 'update', current: 1, total: 2, message: 'Paket güncelleniyor' },
+    progress: {
+      phase: 'update',
+      packageName: 'Works App',
+      packageId: 'Vendor.Works',
+      provider: 'winget',
+      packagePercent: 50,
+      completed: 1,
+      current: 2,
+      total: 2,
+      startedAt: Date.now() - 60000,
+    },
+    completedUpdates: [{ packageName: 'Ready App', packageId: 'Vendor.Ready', provider: 'pip', success: true }],
     summary: { succeeded: 1, failed: 1, errors: [{ packageId: 'Vendor.Product', error: 'Install failed' }] },
   }));
   assert.match(markup, /Güncelleme tamamlandı/);
-  assert.match(markup, /50%/);
+  assert.match(markup, /75%/);
+  assert.match(markup, /Güncelleniyor:.*Works App/);
+  assert.match(markup, /Tahmini bitiş/);
+  assert.match(markup, /Ready App.*Güncellendi/);
   assert.match(markup, /Vendor\.Product: Install failed/);
   assert.match(markup, /has-errors/);
 });

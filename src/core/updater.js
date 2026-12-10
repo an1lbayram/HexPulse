@@ -2,9 +2,19 @@
 
 const { spawn } = require('node:child_process');
 const { validateWingetUpgrade, isValidPackageId } = require('./security');
+const { updateProvider } = require('./providers');
 const logger = require('./logger');
 
-function runWingetUpdate(packageId, onProgress = () => {}) {
+function isValidUpdateCandidate(candidate) {
+  if (!candidate || typeof candidate.packageId !== 'string') return false;
+  if (candidate.provider === 'winget') {
+    return candidate.id === `winget:${candidate.packageId}` && isValidPackageId(candidate.packageId);
+  }
+  return ['npm', 'pip', 'choco'].includes(candidate.provider)
+    && candidate.id === `${candidate.provider}:${candidate.packageId}`;
+}
+
+function runWingetUpdate(packageId, onProgress = () => {}, packageName = packageId) {
   const args = ['upgrade', '--id', packageId, '--exact', '--accept-source-agreements', '--disable-interactivity'];
   if (!validateWingetUpgrade(packageId, args)) return Promise.reject(new Error('Güncelleme komutu güvenlik denetiminden geçmedi.'));
   return new Promise((resolve, reject) => {
@@ -16,7 +26,18 @@ function runWingetUpdate(packageId, onProgress = () => {}) {
       const text = chunk.toString('utf8');
       if (level === 'error') stderr += text;
       logger[level === 'error' ? 'warn' : 'info'](text.trim());
-      onProgress({ phase: 'update', packageId, stream: level, message: text });
+      const percentages = level === 'info'
+        ? Array.from(text.matchAll(/(\d{1,3})%/g), (match) => Number(match[1])).filter((value) => value <= 100)
+        : [];
+      const packagePercent = percentages.pop();
+      onProgress({
+        phase: 'update',
+        packageId,
+        packageName,
+        stream: level,
+        message: text,
+        ...(packagePercent === undefined ? {} : { packagePercent }),
+      });
     });
     forward(child.stdout, 'info');
     forward(child.stderr, 'error');
@@ -45,20 +66,50 @@ function runWingetUpdate(packageId, onProgress = () => {}) {
 async function updateTools(packageIds, { onProgress = () => {}, candidates } = {}) {
   const requested = Array.isArray(packageIds) ? [...new Set(packageIds)] : [];
   if (!requested.length || requested.length > 200) throw new Error('Güncellenecek paket seçimi geçersiz.');
-  const candidateIds = new Set((candidates || []).map((item) => item.packageId).filter(isValidPackageId));
-  const valid = requested.filter((id) => id.startsWith('winget:') && isValidPackageId(id.slice(7)) && candidateIds.has(id.slice(7)));
+  const candidatesById = new Map((candidates || [])
+    .filter((candidate) => candidate && typeof candidate.id === 'string')
+    .map((candidate) => [candidate.id, candidate]));
+  const valid = requested.map((id) => candidatesById.get(id)).filter(isValidUpdateCandidate);
   if (valid.length !== requested.length) throw new Error('Seçimde taramada bulunmayan veya geçersiz paket var. Yeniden tarayın.');
 
+  const startedAt = Date.now();
   const results = [];
   for (let index = 0; index < valid.length; index += 1) {
-    const packageId = valid[index].slice(7);
-    onProgress({ phase: 'update-start', packageId, current: index + 1, total: valid.length, message: `${packageId} güncelleniyor (${index + 1}/${valid.length}). Windows yönetici onayı isteyebilir.` });
+    const candidate = valid[index];
+    const { packageId, provider } = candidate;
+    const packageName = candidate.name || packageId;
+    onProgress({
+      phase: 'update-start',
+      packageId,
+      packageName,
+      provider,
+      current: index + 1,
+      completed: index,
+      total: valid.length,
+      packagePercent: null,
+      startedAt,
+      message: `${packageName} güncelleniyor (${index + 1}/${valid.length}) · ${provider}.`,
+    });
     try {
-      results.push(await runWingetUpdate(packageId, onProgress));
+      const result = provider === 'winget'
+        ? await runWingetUpdate(packageId, onProgress, packageName)
+        : await updateProvider(provider, candidate);
+      results.push({ ...result, packageId, success: result.success === true });
     } catch (error) {
       results.push({ packageId, success: false, error: error.message });
     }
-    onProgress({ phase: 'update-item-complete', packageId, current: index + 1, total: valid.length, success: results[index].success });
+    onProgress({
+      phase: 'update-item-complete',
+      packageId,
+      packageName,
+      provider,
+      current: index + 1,
+      completed: index + 1,
+      total: valid.length,
+      packagePercent: null,
+      startedAt,
+      success: results[index].success,
+    });
   }
   const summary = {
     results,
@@ -67,7 +118,18 @@ async function updateTools(packageIds, { onProgress = () => {}, candidates } = {
     errors: results.filter((item) => !item.success).map(({ packageId, error }) => ({ packageId, error })),
   };
   logger.info(`Update batch complete: ${summary.succeeded} succeeded, ${summary.failed} failed.`);
-  onProgress({ phase: 'update-complete', ...summary, message: `${summary.succeeded} başarılı, ${summary.failed} başarısız.` });
+  onProgress({
+    phase: 'update-complete',
+    ...summary,
+    current: valid.length,
+    completed: valid.length,
+    total: valid.length,
+    packagePercent: null,
+    startedAt,
+    packageId: null,
+    packageName: null,
+    message: `${summary.succeeded} başarılı, ${summary.failed} başarısız.`,
+  });
   return summary;
 }
 

@@ -4,11 +4,12 @@ HexPulse, Windows 10 ve Windows 11 için geliştirilmiş bir Electron masaüstü
 
 ## Özellikler
 
-- Winget güncellemelerini listeleme ve seçilen paketleri güncelleme
-- Geliştirici araçlarının kurulum ve sürüm bilgilerini görüntüleme
-- İşlem ilerlemesini, sonuçları ve günlük kayıtlarını takip etme
+- Node.js, npm, Yarn, Python/pip/pipx, Java, .NET, C++ derleyicisi, Git, VS Code, Chocolatey ve Winget kurulumlarını algılama
+- Winget, Chocolatey, global npm paketleri ve pip paketlerindeki güncellemeleri tek listede gösterme
+- Güncelleme sırasında etkin paketi, paket yüzdesini, toplam ilerlemeyi ve tahmini bitişi izleme
+- İşlem sonuçlarını ve günlük kayıtlarını takip etme
 
-> Uygulama güncellemeleri Winget tarafından yönetilir. Geliştirici araçları yalnızca algılanır; bu araçlar için güncelleme işlemi arayüzde etkin değildir.
+> Araçların kendileri kurulum ve sürüm olarak listelenir; paket güncellemeleri Winget, Chocolatey, global npm ve geçerli Python ortamındaki pip üzerinden bulunur. VS Code eklentileri listelenir, ancak CLI güncel olmayan eklentileri tek tek bildirmediğinden güncellemeleri ayrı satır olarak sunulmaz.
 
 ## Gereksinimler
 

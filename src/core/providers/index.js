@@ -2,16 +2,30 @@
 
 const npm = require('./npm');
 const pip = require('./pip');
+const choco = require('./choco');
 const git = require('./git');
 const vscode = require('./vscode');
 
-const PROVIDERS = Object.freeze({ npm, pip, git, vscode });
+const PROVIDERS = Object.freeze({ npm, pip, choco, git, vscode });
 
-async function scanProviders() {
-  return Promise.all(Object.values(PROVIDERS).map(async (provider) => {
+async function scanProviders(providerIds = Object.keys(PROVIDERS), { onProgress = () => {} } = {}) {
+  let current = 0;
+  return Promise.all(providerIds.map(async (providerId) => {
+    const provider = PROVIDERS[providerId];
+    if (!provider) {
+      current += 1;
+      const error = `Tanınmayan sağlayıcı: ${providerId}`;
+      onProgress({ provider: providerId, current, total: providerIds.length, error });
+      return { provider: providerId, updates: [], inventory: [], error };
+    }
     try {
-      return await provider.scan();
+      const result = await provider.scan();
+      current += 1;
+      onProgress({ provider: providerId, current, total: providerIds.length });
+      return result;
     } catch (error) {
+      current += 1;
+      onProgress({ provider: providerId, current, total: providerIds.length, error: error.message });
       return {
         provider: provider.id,
         updates: [],

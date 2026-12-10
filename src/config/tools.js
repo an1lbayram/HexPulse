@@ -15,6 +15,13 @@ const TOOLS = Object.freeze({
     description: 'Python paketlerini tarar ve pip ile günceller.',
     timeout: 120000,
   }),
+  choco: Object.freeze({
+    id: 'choco',
+    name: 'Chocolatey packages',
+    command: 'choco.exe',
+    description: 'Chocolatey paketlerini tarar ve günceller.',
+    timeout: 120000,
+  }),
   git: Object.freeze({
     id: 'git',
     name: 'Git',
@@ -27,7 +34,7 @@ const TOOLS = Object.freeze({
     id: 'winget',
     name: 'Windows Package Manager',
     command: 'winget.exe',
-    description: 'Git için Windows paket yöneticisi.',
+    description: 'Windows uygulamalarını tarar ve günceller.',
     timeout: 120000,
   }),
   vscode: Object.freeze({

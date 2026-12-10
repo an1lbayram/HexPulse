@@ -41,6 +41,32 @@ test('npm and pip providers scan outdated packages and invoke safe update comman
   ]);
 });
 
+test('Chocolatey provider parses outdated packages and upgrades only the selected package', async () => {
+  const calls = [];
+  const runTool = async (tool, args) => {
+    calls.push({ tool, args });
+    if (args[0] === 'outdated') return { stdout: 'git.install|2.45.0|2.46.0|false\n', stderr: '' };
+    return { stdout: 'updated', stderr: '' };
+  };
+  const choco = loadProvider('../../src/core/providers/choco', runTool);
+
+  const result = await choco.scan();
+  assert.deepEqual(result.updates, [{
+    id: 'choco:git.install',
+    name: 'git.install',
+    packageId: 'git.install',
+    version: '2.45.0',
+    available: '2.46.0',
+    provider: 'choco',
+  }]);
+  assert.equal((await choco.update(result.updates[0])).success, true);
+  assert.deepEqual(calls, [
+    { tool: 'choco', args: ['outdated', '--limit-output'] },
+    { tool: 'choco', args: ['upgrade', 'git.install', '--yes', '--no-progress'] },
+  ]);
+  await assert.rejects(choco.update({ provider: 'choco', packageId: 'bad;command' }), /hedefi geçersiz/);
+});
+
 test('Git and VS Code providers report inventory and run their update operations', async () => {
   const calls = [];
   const columns = (values) => values[0].padEnd(21) + values[1].padEnd(17) +

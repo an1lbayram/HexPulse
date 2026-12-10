@@ -21,6 +21,7 @@ export default function App() {
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
+  const [completedUpdates, setCompletedUpdates] = useState([]);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -35,8 +36,21 @@ export default function App() {
       if (typeof event?.message === 'string') {
         setLogs((items) => [...items.slice(-249), event.message.trimEnd()].filter(Boolean));
       }
-      if (event?.phase === 'scan' || event?.phase?.startsWith('update')) {
+      if (event?.phase === 'update-item-complete') {
+        setCompletedUpdates((items) => [
+          ...items,
+          {
+            packageId: event.packageId,
+            packageName: event.packageName,
+            provider: event.provider,
+            success: event.success,
+          },
+        ]);
+      }
+      if (event?.phase?.startsWith('scan')) {
         setProgress(event);
+      } else if (event?.phase?.startsWith('update')) {
+        setProgress((current) => ({ ...current, ...event }));
       }
     });
   }, [desktopApi]);
@@ -54,6 +68,7 @@ export default function App() {
     setSummary(null);
     setWarning('');
     setLogs([]);
+    setCompletedUpdates([]);
     setProgress({ phase: 'scan', message: 'Tarama başlatılıyor…' });
     try {
       const result = await desktopApi.tools.scan();
@@ -76,7 +91,15 @@ export default function App() {
     setBusy(true);
     setSummary(null);
     setWarning('');
-    setProgress({ phase: 'update-start', current: 0, total: ids.length });
+    setCompletedUpdates([]);
+    setProgress({
+      phase: 'update-start',
+      current: 0,
+      completed: 0,
+      total: ids.length,
+      packagePercent: null,
+      startedAt: Date.now(),
+    });
     try {
       setSummary(await desktopApi.tools.update(ids));
     } catch (error) {
@@ -165,7 +188,12 @@ export default function App() {
           onUpdate={() => update(selected)}
         />
         <DeveloperTools tools={tools} />
-        <OperationStatus busy={busy} progress={progress} summary={summary} />
+        <OperationStatus
+          busy={busy}
+          progress={progress}
+          summary={summary}
+          completedUpdates={completedUpdates}
+        />
         <ActivityLog logs={logs} />
 
         <footer className="app-footer">

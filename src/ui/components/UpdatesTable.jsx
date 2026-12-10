@@ -1,3 +1,10 @@
+const PROVIDER_NAMES = Object.freeze({
+  winget: 'Winget',
+  choco: 'Chocolatey',
+  npm: 'npm',
+  pip: 'pip',
+});
+
 export default function UpdatesTable({
   updates,
   selectedSet,
@@ -45,6 +52,7 @@ export default function UpdatesTable({
                 </th>
                 <th>UYGULAMA</th>
                 <th>PAKET KİMLİĞİ</th>
+                <th>KAYNAK</th>
                 <th>KURULU SÜRÜM</th>
                 <th>YENİ SÜRÜM</th>
               </tr>
@@ -66,6 +74,7 @@ export default function UpdatesTable({
                     <strong>{item.name}</strong>
                   </td>
                   <td className="mono">{item.packageId}</td>
+                  <td><span className="provider-badge">{PROVIDER_NAMES[item.provider] || item.provider}</span></td>
                   <td>{item.version}</td>
                   <td><span className="version-new">{item.available}</span></td>
                 </tr>
