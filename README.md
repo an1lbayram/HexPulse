@@ -13,6 +13,8 @@
 
 ## Kolay Kurulum
 
+PowerShell'de tek satırda kurup geliştirme modunda başlatın: `git clone https://github.com/an1lbayram/HexPulse.git; cd HexPulse; npm install; npm run dev`
+
 ### Gereksinimler
 
 - Windows 10 veya Windows 11
