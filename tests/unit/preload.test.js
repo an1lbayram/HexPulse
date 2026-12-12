@@ -47,7 +47,25 @@ test('preload exposes only named invokes and removes its wrapped progress listen
     IPC_CHANNELS.TOOLS_SCAN,
     IPC_CHANNELS.TOOLS_UPDATE,
     IPC_CHANNELS.TOOLS_CANCEL,
+    IPC_CHANNELS.DEVTOOLS_CHECK_LATEST,
+    IPC_CHANNELS.DEVTOOLS_SELF_UPDATE,
+    IPC_CHANNELS.DEVTOOLS_OPEN_DOWNLOAD,
+    IPC_CHANNELS.STORE_SEARCH,
+    IPC_CHANNELS.STORE_INSTALL,
+    IPC_CHANNELS.INSTALLED_LIST,
+    IPC_CHANNELS.INSTALLED_UNINSTALL,
+    IPC_CHANNELS.BACKUP_EXPORT,
+    IPC_CHANNELS.BACKUP_IMPORT,
   ]);
+  assert.deepEqual(await exposed.value.devTools.checkLatest({ force: true }), [IPC_CHANNELS.DEVTOOLS_CHECK_LATEST, { force: true }]);
+  assert.deepEqual(await exposed.value.devTools.selfUpdate('npm'), [IPC_CHANNELS.DEVTOOLS_SELF_UPDATE, 'npm']);
+  assert.deepEqual(await exposed.value.devTools.openDownload('node'), [IPC_CHANNELS.DEVTOOLS_OPEN_DOWNLOAD, 'node']);
+  assert.deepEqual(await exposed.value.store.search('code'), [IPC_CHANNELS.STORE_SEARCH, 'code']);
+  assert.deepEqual(await exposed.value.store.install('winget:A.B'), [IPC_CHANNELS.STORE_INSTALL, 'winget:A.B']);
+  assert.deepEqual(await exposed.value.installed.list(), [IPC_CHANNELS.INSTALLED_LIST]);
+  assert.deepEqual(await exposed.value.installed.uninstall('winget:A.B', 'en'), [IPC_CHANNELS.INSTALLED_UNINSTALL, 'winget:A.B', 'en']);
+  assert.deepEqual(await exposed.value.backup.exportPackages('tr'), [IPC_CHANNELS.BACKUP_EXPORT, 'tr']);
+  assert.deepEqual(await exposed.value.backup.importPackages('tr'), [IPC_CHANNELS.BACKUP_IMPORT, 'tr']);
 
   const received = [];
   const unsubscribe = exposed.value.tools.onProgress((payload) => received.push(payload));

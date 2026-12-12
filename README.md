@@ -12,6 +12,12 @@ HexPulse, Windows 10 ve Windows 11 için geliştirilmiş bir Electron masaüstü
 - Winget paketlerini sessiz kurulumla ve lisans sözleşmelerini otomatik kabul ederek güncelleme; 30 dakikada bitmeyen işlemi durdurma
 - Yönetici izni isteyen güncellemeler için **Yönetici olarak başlat** düğmesiyle tek bir UAC onayıyla yeniden açılma
 - Kurulu uygulamanın yeni sürümleri arka planda indirip yeniden başlatmayı önermesi
+- Geliştirici araçlarının kurulu sürümünü resmi kaynaklardaki en son sürümle karşılaştırma (sonuçlar 6 saat önbellekte tutulur); npm, Yarn, pip ve pipx'i uygulama içinden güncelleme, diğerleri için resmi indirme sayfasını açma
+- **Mağaza** sekmesinde Winget ve Microsoft Store kataloğunda arama ve tek tıkla sessiz kurulum
+- **Yüklü uygulamalar** sekmesinde Winget'in gördüğü tüm uygulamaları listeleme ve onay alarak kaldırma
+- **Yedek** sekmesinde uygulama listesini JSON dosyasına aktarma ve bu dosyadan toplu kurulum (kurulmadan önce paket sayısı sorulur)
+- Güncelleme listesinde ve araç kartlarında arama ve filtreleme
+- Türkçe ve İngilizce arayüz (üst çubuktaki **EN/TR** düğmesi; seçim hatırlanır)
 
 > Araçların kendileri kurulum ve sürüm olarak listelenir; paket güncellemeleri Winget, Chocolatey, global npm ve geçerli Python ortamındaki pip üzerinden bulunur. VS Code eklentileri listelenir, ancak CLI güncel olmayan eklentileri tek tek bildirmediğinden güncellemeleri ayrı satır olarak sunulmaz.
 
@@ -44,6 +50,10 @@ git clone https://github.com/an1lbayram/HexPulse.git; Set-Location HexPulse; npm
 
 Winget kullanılamıyorsa Windows App Installer kurulumunu ve Winget kaynaklarını kontrol edin.
 
+**Mağaza**, **Yüklü uygulamalar** ve **Yedek** sekmeleri Winget ile çalışır. Kaldırma ve yedekten kurma işlemleri başlamadan önce Windows onay penceresi açılır. Yedek dosyası, Windows'un kaydetme ve açma pencerelerinden seçilir.
+
+Arayüz dili değişse de işlem günlüğündeki satırlar ve Winget çıktısı kendi dillerinde kalır.
+
 Chocolatey ve makine genelinde kurulu bazı Winget paketleri yönetici izni ister. Kurulu uygulamada üst çubuktaki **Yönetici olarak başlat** düğmesi HexPulse'u tek bir UAC onayıyla yeniden açar; böylece her paket için ayrı onay istenmez.
 
 ## Geliştirme
@@ -59,7 +69,7 @@ Chocolatey ve makine genelinde kurulu bazı Winget paketleri yönetici izni iste
 ## Sürüm yayımlama
 
 1. `package.json` sürümünü yükseltin (örneğin `npm version minor --no-git-tag-version`) ve değişikliği `main` dalına birleştirin.
-2. Aynı sürümle bir etiket gönderin: `git tag v1.3.0` ve `git push origin v1.3.0`.
+2. Aynı sürümle bir etiket gönderin: `git tag v1.4.0` ve `git push origin v1.4.0`.
 3. **Release** iş akışı kurulum dosyasını üretip taslak bir GitHub sürümüne yükler.
 4. GitHub'da taslağı yayımlayın. Kurulu uygulamalar bu sürümü update.electronjs.org üzerinden alır.
 

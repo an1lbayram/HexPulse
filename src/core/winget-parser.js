@@ -34,4 +34,64 @@ function parseWingetOutput(output = '') {
   return { apps, raw, truncated };
 }
 
-module.exports = { parseWingetOutput, parseWingetUpgradeOutput: parseWingetOutput };
+// Generic reader for the first table of `winget search` or `winget list`.
+// Winget redraws its spinner with carriage returns, so only the text after the
+// last \r on each line is what the console finally shows.
+function parseWingetTable(output = '') {
+  const lines = String(output).split('\n').map((line) => line.replace(/\r+$/, '').split('\r').pop());
+  const separator = lines.findIndex((line) => SEPARATOR.test(line));
+  if (separator < 1) return { columns: 0, rows: [], truncated: 0 };
+  const header = lines[separator - 1];
+  const starts = [...header.matchAll(/\S+/g)].map((match) => match.index);
+  const columns = starts.map((start, index) => ({ start, end: starts[index + 1] ?? Infinity }));
+  const rows = [];
+  let truncated = 0;
+  for (const line of lines.slice(separator + 1)) {
+    if (!line.trim() || SEPARATOR.test(line)) break;
+    // "<additional entries truncated due to result limit>" and similar notes.
+    if (line.trim().startsWith('<')) break;
+    const values = columns.map(({ start, end }) => line.slice(start, end).trim());
+    if (!values[0] || !values[1]) continue;
+    if (ELLIPSIS.test(values[1])) {
+      truncated += 1;
+      continue;
+    }
+    rows.push(values);
+  }
+  return { columns: columns.length, rows, truncated };
+}
+
+// Search columns: Name, Id, Version, [Match], Source.
+function parseWingetSearchOutput(output) {
+  const table = parseWingetTable(output);
+  const packages = table.rows
+    .filter((values) => ID_PATTERN.test(values[1]))
+    .map((values) => ({
+      name: values[0],
+      id: values[1],
+      version: values[2] || '',
+      source: table.columns >= 4 ? values[table.columns - 1] || '' : '',
+    }));
+  return { packages, truncated: table.truncated };
+}
+
+// List columns: Name, Id, Version, [Available], [Source].
+function parseWingetListOutput(output) {
+  const table = parseWingetTable(output);
+  const packages = table.rows.map((values) => ({
+    name: values[0],
+    id: values[1],
+    version: values[2] || '',
+    available: table.columns >= 5 ? values[3] || '' : '',
+    source: table.columns >= 4 ? values[table.columns - 1] || '' : '',
+  }));
+  return { packages, truncated: table.truncated };
+}
+
+module.exports = {
+  parseWingetOutput,
+  parseWingetUpgradeOutput: parseWingetOutput,
+  parseWingetTable,
+  parseWingetSearchOutput,
+  parseWingetListOutput,
+};
