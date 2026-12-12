@@ -36,10 +36,10 @@ async function scanProviders(providerIds = Object.keys(PROVIDERS), { onProgress 
   }));
 }
 
-async function updateProvider(providerId, candidate) {
+async function updateProvider(providerId, candidate, options = {}) {
   const provider = PROVIDERS[providerId];
   if (!provider) throw new Error(`Tanınmayan sağlayıcı: ${providerId}`);
-  return provider.update(candidate);
+  return provider.update(candidate, options);
 }
 
 module.exports = { PROVIDERS, scanProviders, updateProvider };

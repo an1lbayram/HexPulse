@@ -89,6 +89,26 @@ test('operation panel communicates progress and update failure details', async (
   assert.match(markup, /Ready App.*Güncellendi/);
   assert.match(markup, /Vendor\.Product: Install failed/);
   assert.match(markup, /has-errors/);
+  assert.doesNotMatch(markup, /İptal et/);
+});
+
+test('operation panel offers cancel while an update batch runs', async () => {
+  const OperationStatus = await loadComponent('components/OperationStatus.jsx');
+  const running = renderToStaticMarkup(React.createElement(OperationStatus, {
+    busy: true,
+    progress: { phase: 'update-start', packageId: 'Vendor.Works', completed: 0, total: 2, startedAt: Date.now() },
+    onCancel() {},
+  }));
+  assert.match(running, /İptal et/);
+
+  const cancelling = renderToStaticMarkup(React.createElement(OperationStatus, {
+    busy: true,
+    progress: { phase: 'update-cancelling', completed: 0, total: 2, startedAt: Date.now() },
+    onCancel() {},
+    cancelling: true,
+  }));
+  assert.match(cancelling, /İptal ediliyor/);
+  assert.match(cancelling, /disabled=""/);
 });
 
 test('application renders the initial scan and maintenance dashboard', async () => {

@@ -5,6 +5,12 @@ import OperationStatus from './components/OperationStatus.jsx';
 import UpdatesTable from './components/UpdatesTable.jsx';
 import CreditLink from './components/CreditLink.jsx';
 
+// pip upgrades run in the global Python environment one package at a time and
+// can break other packages' pinned dependencies, so they start unselected.
+function isSelectedByDefault(item) {
+  return item.provider !== 'pip';
+}
+
 function getErrorMessage(error) {
   return error instanceof Error ? error.message : 'Beklenmeyen bir hata oluştu.';
 }
@@ -21,6 +27,8 @@ export default function App() {
     : 'Tarama ve güncelleme işlemleri yalnızca Windows masaüstü uygulamasında kullanılabilir.');
   const [summary, setSummary] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [progress, setProgress] = useState(null);
   const [completedUpdates, setCompletedUpdates] = useState([]);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -76,7 +84,7 @@ export default function App() {
       const foundUpdates = result.updates || [];
       setTools(result.tools || []);
       setUpdates(foundUpdates);
-      setSelected(foundUpdates.map((item) => item.id));
+      setSelected(foundUpdates.filter(isSelectedByDefault).map((item) => item.id));
       setWarning(result.warning || '');
       setProgress(null);
     } catch (error) {
@@ -90,6 +98,8 @@ export default function App() {
   async function update(ids) {
     if (!desktopApi || !ids.length) return;
     setBusy(true);
+    setUpdating(true);
+    setCancelling(false);
     setSummary(null);
     setWarning('');
     setCompletedUpdates([]);
@@ -108,6 +118,19 @@ export default function App() {
       setProgress(null);
     } finally {
       setBusy(false);
+      setUpdating(false);
+      setCancelling(false);
+    }
+  }
+
+  async function cancelUpdate() {
+    if (!desktopApi?.tools?.cancel || cancelling) return;
+    setCancelling(true);
+    try {
+      await desktopApi.tools.cancel();
+    } catch (error) {
+      setWarning(getErrorMessage(error));
+      setCancelling(false);
     }
   }
 
@@ -164,7 +187,7 @@ export default function App() {
           </article>
           <article className="overview-card">
             <span className="overview-icon icon-blue" aria-hidden="true">⌘</span>
-            <div><span className="overview-label">Geliştirici aracı</span><strong>{tools.filter((tool) => tool.installed).length}<small> / {tools.length || 6}</small></strong></div>
+            <div><span className="overview-label">Geliştirici aracı</span><strong>{tools.filter((tool) => tool.installed).length}{tools.length > 0 && <small> / {tools.length}</small>}</strong></div>
           </article>
           <article className="overview-card">
             <span className="overview-icon icon-violet" aria-hidden="true">✓</span>
@@ -186,6 +209,8 @@ export default function App() {
           progress={progress}
           summary={summary}
           completedUpdates={completedUpdates}
+          onCancel={updating ? cancelUpdate : undefined}
+          cancelling={cancelling}
         />
         <ActivityLog logs={logs} />
 

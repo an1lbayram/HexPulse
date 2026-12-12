@@ -1,5 +1,8 @@
 'use strict';
 
+// Scans finish quickly; installs of large packages can take much longer.
+const UPDATE_TIMEOUT_MS = 30 * 60 * 1000;
+
 const TOOLS = Object.freeze({
   npm: Object.freeze({
     id: 'npm',
@@ -7,6 +10,7 @@ const TOOLS = Object.freeze({
     command: 'npm.cmd',
     description: 'Global npm paketlerini tarar ve günceller.',
     timeout: 120000,
+    updateTimeout: UPDATE_TIMEOUT_MS,
   }),
   pip: Object.freeze({
     id: 'pip',
@@ -14,6 +18,7 @@ const TOOLS = Object.freeze({
     command: 'python.exe',
     description: 'Python paketlerini tarar ve pip ile günceller.',
     timeout: 120000,
+    updateTimeout: UPDATE_TIMEOUT_MS,
   }),
   choco: Object.freeze({
     id: 'choco',
@@ -21,6 +26,7 @@ const TOOLS = Object.freeze({
     command: 'choco.exe',
     description: 'Chocolatey paketlerini tarar ve günceller.',
     timeout: 120000,
+    updateTimeout: UPDATE_TIMEOUT_MS,
   }),
   git: Object.freeze({
     id: 'git',
@@ -29,6 +35,7 @@ const TOOLS = Object.freeze({
     description: 'Git sürümünü Winget üzerinden günceller.',
     packageId: 'Git.Git',
     timeout: 120000,
+    updateTimeout: UPDATE_TIMEOUT_MS,
   }),
   winget: Object.freeze({
     id: 'winget',
@@ -36,6 +43,7 @@ const TOOLS = Object.freeze({
     command: 'winget.exe',
     description: 'Windows uygulamalarını tarar ve günceller.',
     timeout: 120000,
+    updateTimeout: UPDATE_TIMEOUT_MS,
   }),
   vscode: Object.freeze({
     id: 'vscode',
@@ -43,6 +51,7 @@ const TOOLS = Object.freeze({
     command: 'code.cmd',
     description: 'Yüklü VS Code eklentilerini listeler ve günceller.',
     timeout: 120000,
+    updateTimeout: UPDATE_TIMEOUT_MS,
   }),
 });
 

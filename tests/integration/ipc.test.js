@@ -92,6 +92,11 @@ test('main IPC rejects untrusted frames and runs scan/update only for the dev re
   });
   assert.equal(updateCalls, 1);
   await assert.rejects(update(event, [42]), /seçimi geçersiz/);
+
+  const cancel = handlers.get('tools:cancel');
+  assert.ok(cancel);
+  assert.throws(() => cancel({ sender: {}, senderFrame: mainFrame }), /Unauthorized IPC sender/);
+  assert.deepEqual(cancel(event), { cancelled: false });
 });
 
 test('unpackaged npm start loads the built renderer instead of the dev server', async () => {

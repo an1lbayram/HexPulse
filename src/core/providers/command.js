@@ -7,7 +7,7 @@ const TOOLS = require('../../config/tools');
 
 const execFileAsync = promisify(execFile);
 
-async function runTool(toolId, args, { allowExitCodes = [] } = {}) {
+async function runTool(toolId, args, { allowExitCodes = [], timeout, signal } = {}) {
   const tool = TOOLS[toolId];
   if (!tool) throw new Error(`Tanınmayan araç: ${toolId}`);
 
@@ -21,7 +21,8 @@ async function runTool(toolId, args, { allowExitCodes = [] } = {}) {
   try {
     return await execFileAsync(command, commandArgs, {
       windowsHide: true,
-      timeout: tool.timeout,
+      timeout: timeout ?? tool.timeout,
+      ...(signal ? { signal } : {}),
       maxBuffer: 4 * 1024 * 1024,
       encoding: 'utf8',
     });

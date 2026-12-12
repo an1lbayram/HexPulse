@@ -120,6 +120,9 @@ async function scanForUpdates({ onProgress = () => {} } = {}) {
     provider: 'winget',
   }));
   const warnings = [];
+  if (wingetParsed.truncated) {
+    warnings.push(`Winget ${wingetParsed.truncated} paketin kimliğini kısalttığı için bu paketler listelenmedi.`);
+  }
   if (wingetResult?.wingetError && !wingetParsed.apps.length) {
     const error = wingetResult.wingetError;
     warnings.push(error.code === 'ENOENT'
