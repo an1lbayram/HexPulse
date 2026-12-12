@@ -32,7 +32,11 @@ export default function App() {
   const [progress, setProgress] = useState(null);
   const [completedUpdates, setCompletedUpdates] = useState([]);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [adminStatus, setAdminStatus] = useState(null);
+  const [relaunching, setRelaunching] = useState(false);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const needsAdminNotice = adminStatus?.isAdmin === false
+    && updates.some((item) => item.provider === 'choco' && selectedSet.has(item.id));
 
   useEffect(() => {
     if (!desktopApi) return undefined;
@@ -40,6 +44,9 @@ export default function App() {
     desktopApi.app.getVersion()
       .then(setVersion)
       .catch(() => setVersion('—'));
+    desktopApi.app.getAdminStatus?.()
+      .then(setAdminStatus)
+      .catch(() => setAdminStatus(null));
 
     return desktopApi.tools.onProgress((event) => {
       if (typeof event?.message === 'string') {
@@ -134,6 +141,19 @@ export default function App() {
     }
   }
 
+  async function relaunchAsAdmin() {
+    if (!desktopApi?.app?.relaunchAsAdmin || relaunching) return;
+    setRelaunching(true);
+    try {
+      const result = await desktopApi.app.relaunchAsAdmin();
+      if (!result?.relaunched) setWarning(result?.reason || 'Yönetici izni verilmedi.');
+    } catch (error) {
+      setWarning(getErrorMessage(error));
+    } finally {
+      setRelaunching(false);
+    }
+  }
+
   function toggle(id) {
     setSelected((items) => items.includes(id)
       ? items.filter((item) => item !== id)
@@ -160,7 +180,22 @@ export default function App() {
             <CreditLink placement="header" />
           </div>
         </div>
-        <span className="version-pill">Sürüm {version}</span>
+        <div className="topbar-actions">
+          {adminStatus?.isAdmin && <span className="admin-pill">Yönetici</span>}
+          {adminStatus?.canRelaunch && (
+            <button
+              className="button admin-button"
+              type="button"
+              onClick={relaunchAsAdmin}
+              disabled={busy || relaunching}
+              title="Yönetici izni isteyen güncellemeler için HexPulse'u tek bir UAC onayıyla yeniden başlatır"
+            >
+              <span aria-hidden="true">⛨</span>
+              {relaunching ? 'Onay bekleniyor…' : 'Yönetici olarak başlat'}
+            </button>
+          )}
+          <span className="version-pill">Sürüm {version}</span>
+        </div>
       </header>
 
       <div className="dashboard">
@@ -179,6 +214,14 @@ export default function App() {
         </section>
 
         {warning && <div className="notice" role="alert">{warning}</div>}
+        {needsAdminNotice && (
+          <div className="notice notice-info" role="status">
+            Seçili Chocolatey güncellemeleri yönetici izni ister.
+            {adminStatus.canRelaunch
+              ? ' Başlamadan önce "Yönetici olarak başlat" ile HexPulse\'u yeniden açın; tek bir UAC onayı yeterli olur.'
+              : ' HexPulse\'u yönetici olarak açın, yoksa bu güncellemeler başarısız olabilir.'}
+          </div>
+        )}
 
         <div className="overview">
           <article className="overview-card">

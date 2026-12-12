@@ -4,6 +4,9 @@ const { pathToFileURL } = require('node:url');
 const { IPC_CHANNELS } = require('./utils/ipcChannels');
 const { scanForUpdates } = require('./core/detector');
 const { updateTools } = require('./core/updater');
+const { isRunningAsAdmin } = require('./core/security');
+const { relaunchAsAdmin } = require('./core/elevation');
+const { startAutoUpdates } = require('./core/app-updates');
 const logger = require('./core/logger');
 
 const currentDirectory = __dirname;
@@ -46,6 +49,29 @@ function registerIpcHandlers() {
       throw new Error('Unauthorized IPC sender.');
     }
     return app.getVersion();
+  });
+  ipcMain.handle(IPC_CHANNELS.APP_GET_ADMIN_STATUS, async (event) => {
+    if (!isTrustedRenderer(event)) throw new Error('Unauthorized IPC sender.');
+    const isWindows = process.platform === 'win32';
+    const isAdmin = isWindows ? await isRunningAsAdmin() : false;
+    return { isAdmin, canRelaunch: isWindows && app.isPackaged && !isAdmin };
+  });
+  ipcMain.handle(IPC_CHANNELS.APP_RELAUNCH_AS_ADMIN, async (event) => {
+    if (!isTrustedRenderer(event)) throw new Error('Unauthorized IPC sender.');
+    if (operationRunning) throw new Error('Başka bir işlem devam ediyor.');
+    if (!app.isPackaged) throw new Error('Yönetici olarak yeniden başlatma yalnızca kurulu uygulamada kullanılabilir.');
+    if (await isRunningAsAdmin()) return { relaunched: false, reason: 'HexPulse zaten yönetici olarak çalışıyor.' };
+    operationRunning = true;
+    try {
+      const result = await relaunchAsAdmin();
+      if (result.relaunched) {
+        logger.info('Relaunched HexPulse as administrator.');
+        setImmediate(() => app.quit());
+      }
+      return result;
+    } finally {
+      operationRunning = false;
+    }
   });
   ipcMain.handle(IPC_CHANNELS.TOOLS_SCAN, async (event) => {
     if (!isTrustedRenderer(event)) throw new Error('Unauthorized IPC sender.');
@@ -138,19 +164,30 @@ function createWindow() {
   });
 }
 
-app.whenReady()
-  .then(() => {
-    registerIpcHandlers();
-    createWindow();
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    });
-  })
-  .catch((error) => {
-    console.error('Failed to start HexPulse:', error);
-    app.quit();
-  });
+// The Squirrel.Windows installer starts the app with --squirrel-* flags to
+// create or remove shortcuts; those runs must exit without opening a window.
+const handledSquirrelEvent = process.platform === 'win32'
+  && app.isPackaged
+  && require('electron-squirrel-startup');
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+if (handledSquirrelEvent) {
+  app.quit();
+} else {
+  app.whenReady()
+    .then(() => {
+      registerIpcHandlers();
+      createWindow();
+      startAutoUpdates({ app, logger });
+      app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      });
+    })
+    .catch((error) => {
+      console.error('Failed to start HexPulse:', error);
+      app.quit();
+    });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+}

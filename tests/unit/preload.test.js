@@ -38,8 +38,12 @@ test('preload exposes only named invokes and removes its wrapped progress listen
     ['winget:Publisher.Product'],
   ]);
   assert.deepEqual(await exposed.value.tools.cancel(), [IPC_CHANNELS.TOOLS_CANCEL]);
+  assert.deepEqual(await exposed.value.app.getAdminStatus(), [IPC_CHANNELS.APP_GET_ADMIN_STATUS]);
+  assert.deepEqual(await exposed.value.app.relaunchAsAdmin(), [IPC_CHANNELS.APP_RELAUNCH_AS_ADMIN]);
   assert.deepEqual(INVOKE_CHANNELS, [
     IPC_CHANNELS.APP_GET_VERSION,
+    IPC_CHANNELS.APP_GET_ADMIN_STATUS,
+    IPC_CHANNELS.APP_RELAUNCH_AS_ADMIN,
     IPC_CHANNELS.TOOLS_SCAN,
     IPC_CHANNELS.TOOLS_UPDATE,
     IPC_CHANNELS.TOOLS_CANCEL,

@@ -133,3 +133,15 @@ test('application stays visible in a browser without the Electron bridge', async
   assert.match(markup, /Tarama ve güncelleme işlemleri yalnızca Windows masaüstü uygulamasında kullanılabilir/);
   assert.match(markup, /disabled=""/);
 });
+
+test('public site renders the product page with a download link', async () => {
+  const Landing = await loadComponent('Landing.jsx', {
+    './components/CreditLink.jsx': await loadComponent('components/CreditLink.jsx'),
+  });
+  const markup = renderToStaticMarkup(React.createElement(Landing));
+  assert.match(markup, /Windows için indir/);
+  assert.match(markup, /data-testid="download-link"/);
+  assert.match(markup, /href="https:\/\/github\.com\/an1lbayram\/HexPulse\/releases\/latest"/);
+  assert.match(markup, /Tek listede tüm güncellemeler/);
+  assert.doesNotMatch(markup, /Şimdi tara/);
+});

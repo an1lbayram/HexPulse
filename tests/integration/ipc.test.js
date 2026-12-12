@@ -99,6 +99,26 @@ test('main IPC rejects untrusted frames and runs scan/update only for the dev re
   assert.deepEqual(cancel(event), { cancelled: false });
 });
 
+test('admin status and relaunch are limited to the trusted renderer and the installed app', async () => {
+  const { handlers, mainFrame, webContents } = await bootMain({
+    args: ['--dev'],
+    rendererUrl: 'http://127.0.0.1:5173/',
+  });
+  const status = handlers.get('app:get-admin-status');
+  const relaunch = handlers.get('app:relaunch-as-admin');
+  assert.ok(status);
+  assert.ok(relaunch);
+  const untrusted = { sender: webContents, senderFrame: { url: 'https://attacker.example/' } };
+  await assert.rejects(status(untrusted), /Unauthorized IPC sender/);
+  await assert.rejects(relaunch(untrusted), /Unauthorized IPC sender/);
+
+  const event = { sender: webContents, senderFrame: mainFrame };
+  const result = await status(event);
+  assert.equal(typeof result.isAdmin, 'boolean');
+  assert.equal(result.canRelaunch, false, 'development runs cannot relaunch elevated');
+  await assert.rejects(relaunch(event), /yalnızca kurulu uygulamada/);
+});
+
 test('unpackaged npm start loads the built renderer instead of the dev server', async () => {
   const rendererPath = path.resolve(path.dirname(mainPath), '..', 'dist', 'index.html');
   const { loadedUrl, loadedFile } = await bootMain({
