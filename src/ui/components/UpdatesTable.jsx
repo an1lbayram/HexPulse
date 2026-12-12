@@ -1,9 +1,19 @@
-const PROVIDER_NAMES = Object.freeze({
+import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n.js';
+
+export const PROVIDER_NAMES = Object.freeze({
   winget: 'Winget',
   choco: 'Chocolatey',
   npm: 'npm',
   pip: 'pip',
+  msstore: 'Microsoft Store',
 });
+
+export function matchesText(item, text, fields) {
+  const needle = text.trim().toLocaleLowerCase();
+  if (!needle) return true;
+  return fields.some((field) => String(item[field] || '').toLocaleLowerCase().includes(needle));
+}
 
 export default function UpdatesTable({
   updates,
@@ -13,7 +23,14 @@ export default function UpdatesTable({
   onToggleAll,
   onUpdate,
 }) {
-  const allSelected = updates.length > 0 && updates.every((item) => selectedSet.has(item.id));
+  const { t } = useI18n();
+  const [query, setQuery] = useState('');
+  const [provider, setProvider] = useState('all');
+  const providers = useMemo(() => [...new Set(updates.map((item) => item.provider))], [updates]);
+  const visible = updates.filter((item) => (provider === 'all' || item.provider === provider)
+    && matchesText(item, query, ['name', 'packageId', 'provider']));
+  const allSelected = visible.length > 0 && visible.every((item) => selectedSet.has(item.id));
+  const isFiltered = visible.length !== updates.length;
 
   return (
     <section className="panel updates-panel">
@@ -21,67 +38,90 @@ export default function UpdatesTable({
         <div className="section-title">
           <span className="section-icon icon-green" aria-hidden="true">↻</span>
           <div>
-            <h2>Güncellemeler</h2>
-            <p>Winget, Chocolatey, npm ve pip için bulunan yeni sürümler. pip paketleri varsayılan olarak seçilmez.</p>
+            <h2>{t('updates.title')}</h2>
+            <p>{t('updates.description')}</p>
           </div>
         </div>
         <button className="button button-primary" onClick={onUpdate} disabled={!selectedSet.size || busy}>
-          Seçilenleri güncelle <span className="button-count">{selectedSet.size}</span>
+          {t('updates.updateSelected')} <span className="button-count">{selectedSet.size}</span>
         </button>
       </div>
 
       {!updates.length ? (
         <div className="empty-state">
           <span className="empty-icon" aria-hidden="true">✓</span>
-          <strong>Güncelleme listesi hazır</strong>
-          <span>Tarama başlattığınızda bulunan paketler burada görüntülenir.</span>
+          <strong>{t('updates.emptyTitle')}</strong>
+          <span>{t('updates.emptyText')}</span>
         </div>
       ) : (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th className="check-column">
-                  <input
-                    aria-label={allSelected ? 'Tüm seçimleri kaldır' : 'Tümünü seç'}
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={onToggleAll}
-                    disabled={busy}
-                  />
-                </th>
-                <th>UYGULAMA</th>
-                <th>PAKET KİMLİĞİ</th>
-                <th>KAYNAK</th>
-                <th>KURULU SÜRÜM</th>
-                <th>YENİ SÜRÜM</th>
-              </tr>
-            </thead>
-            <tbody>
-              {updates.map((item) => (
-                <tr key={item.id}>
-                  <td className="check-column">
+        <>
+          <div className="filter-bar">
+            <input
+              className="text-input"
+              type="search"
+              aria-label={t('filter.search')}
+              placeholder={t('filter.placeholder')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <select
+              className="select-input"
+              aria-label={t('filter.source')}
+              value={provider}
+              onChange={(event) => setProvider(event.target.value)}
+            >
+              <option value="all">{t('filter.allSources')}</option>
+              {providers.map((id) => <option key={id} value={id}>{PROVIDER_NAMES[id] || id}</option>)}
+            </select>
+            {isFiltered && <span className="subtle-count">{t('filter.shown', { shown: visible.length, total: updates.length })}</span>}
+          </div>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th className="check-column">
                     <input
-                      aria-label={`${item.name} seç`}
+                      aria-label={allSelected ? t('updates.clearAll') : t('updates.selectAll')}
                       type="checkbox"
-                      checked={selectedSet.has(item.id)}
-                      onChange={() => onToggle(item.id)}
-                      disabled={busy}
+                      checked={allSelected}
+                      onChange={() => onToggleAll(visible.map((item) => item.id))}
+                      disabled={busy || !visible.length}
                     />
-                  </td>
-                  <td className="application-cell">
-                    <span className="app-avatar" aria-hidden="true">{item.name?.charAt(0) || '?'}</span>
-                    <strong>{item.name}</strong>
-                  </td>
-                  <td className="mono">{item.packageId}</td>
-                  <td><span className="provider-badge">{PROVIDER_NAMES[item.provider] || item.provider}</span></td>
-                  <td>{item.version}</td>
-                  <td><span className="version-new">{item.available}</span></td>
+                  </th>
+                  <th>{t('updates.colApp')}</th>
+                  <th>{t('updates.colId')}</th>
+                  <th>{t('updates.colSource')}</th>
+                  <th>{t('updates.colInstalled')}</th>
+                  <th>{t('updates.colNew')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {visible.map((item) => (
+                  <tr key={item.id}>
+                    <td className="check-column">
+                      <input
+                        aria-label={t('updates.select', { name: item.name })}
+                        type="checkbox"
+                        checked={selectedSet.has(item.id)}
+                        onChange={() => onToggle(item.id)}
+                        disabled={busy}
+                      />
+                    </td>
+                    <td className="application-cell">
+                      <span className="app-avatar" aria-hidden="true">{item.name?.charAt(0) || '?'}</span>
+                      <strong>{item.name}</strong>
+                    </td>
+                    <td className="mono">{item.packageId}</td>
+                    <td><span className="provider-badge">{PROVIDER_NAMES[item.provider] || item.provider}</span></td>
+                    <td>{item.version}</td>
+                    <td><span className="version-new">{item.available}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!visible.length && <p className="section-placeholder table-note">{t('updates.noMatch')}</p>}
+          </div>
+        </>
       )}
     </section>
   );

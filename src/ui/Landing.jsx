@@ -12,7 +12,17 @@ const FEATURES = [
   {
     icon: '⌘',
     title: 'Geliştirici araçları',
-    text: 'Node.js, Python, Git, Java, .NET ve VS Code dahil 13 aracın kurulu sürümünü algılar.',
+    text: 'Node.js, Python, Git, Java, .NET ve VS Code dahil 13 aracın kurulu sürümünü resmi kaynaklardaki en son sürümle karşılaştırır.',
+  },
+  {
+    icon: '⬇',
+    title: 'Mağaza ve kaldırma',
+    text: 'Winget ve Microsoft Store kataloğunda arayıp tek tıkla kurar; yüklü uygulamaları onay alarak kaldırır.',
+  },
+  {
+    icon: '⇅',
+    title: 'Yedekle ve yeni bilgisayara taşı',
+    text: 'Kurulu uygulama listesini dosyaya kaydeder, yeni bilgisayarda aynı uygulamaları tek seferde kurar.',
   },
   {
     icon: '⛨',

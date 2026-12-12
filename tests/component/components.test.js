@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
 const test = require('node:test');
@@ -9,30 +9,43 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const esbuild = require('esbuild');
 
-async function loadComponent(relativePath, imports = {}) {
-  const absolutePath = path.join(__dirname, '..', '..', 'src', 'ui', relativePath);
-  const source = await fs.readFile(absolutePath, 'utf8');
-  const transformed = await esbuild.transform(source, { loader: 'jsx', format: 'cjs' });
+const moduleCache = new Map();
+
+// Loads a UI module the way Vite would: JSX is compiled, and local .js/.jsx
+// imports are loaded once so components share one i18n context.
+function loadModuleSync(absolutePath, imports = null) {
+  if (!imports && moduleCache.has(absolutePath)) return moduleCache.get(absolutePath).exports;
   const loadedModule = { exports: {} };
+  if (!imports) moduleCache.set(absolutePath, loadedModule);
+  const source = fsSync.readFileSync(absolutePath, 'utf8');
+  const { code } = esbuild.transformSync(source, { loader: 'jsx', format: 'cjs' });
   const nativeRequire = createRequire(absolutePath);
-  const localRequire = (specifier) => Object.hasOwn(imports, specifier) ? imports[specifier] : nativeRequire(specifier);
-  new Function('require', 'module', 'exports', 'React', transformed.code)(localRequire, loadedModule, loadedModule.exports, React);
-  return loadedModule.exports.default;
+  const localRequire = (specifier) => {
+    if (imports && Object.hasOwn(imports, specifier)) return imports[specifier];
+    if (specifier.startsWith('.') && /\.jsx?$/.test(specifier)) {
+      return loadModuleSync(path.resolve(path.dirname(absolutePath), specifier));
+    }
+    return nativeRequire(specifier);
+  };
+  new Function('require', 'module', 'exports', 'React', code)(localRequire, loadedModule, loadedModule.exports, React);
+  return loadedModule.exports;
+}
+
+const uiPath = (relativePath) => path.join(__dirname, '..', '..', 'src', 'ui', relativePath);
+
+async function loadComponent(relativePath, imports = null) {
+  return loadModuleSync(uiPath(relativePath), imports).default;
 }
 
 async function loadApp() {
-  return loadComponent('App.jsx', {
-    './components/ActivityLog.jsx': await loadComponent('components/ActivityLog.jsx'),
-    './components/DeveloperTools.jsx': await loadComponent('components/DeveloperTools.jsx'),
-    './components/OperationStatus.jsx': await loadComponent('components/OperationStatus.jsx'),
-    './components/UpdatesTable.jsx': await loadComponent('components/UpdatesTable.jsx'),
-    './components/CreditLink.jsx': await loadComponent('components/CreditLink.jsx'),
-  });
+  return loadComponent('App.jsx');
 }
 
-function renderApp(App, hasDesktopBridge) {
+function renderApp(App, hasDesktopBridge, language = null) {
   const previousWindow = global.window;
-  if (hasDesktopBridge) global.window = { hexpulse: {} };
+  const localStorage = { getItem: () => language, setItem() {} };
+  if (hasDesktopBridge) global.window = { hexpulse: {}, localStorage };
+  else if (language) global.window = { localStorage };
   else delete global.window;
 
   try {
@@ -144,4 +157,102 @@ test('public site renders the product page with a download link', async () => {
   assert.match(markup, /href="https:\/\/github\.com\/an1lbayram\/HexPulse\/releases\/latest"/);
   assert.match(markup, /Tek listede tüm güncellemeler/);
   assert.doesNotMatch(markup, /Şimdi tara/);
+});
+
+test('application offers store, installed apps and backup tabs and switches to English', async () => {
+  const App = await loadApp();
+  const turkish = renderApp(App, true);
+  assert.match(turkish, /role="tablist"/);
+  assert.match(turkish, />Mağaza</);
+  assert.match(turkish, />Yüklü uygulamalar</);
+  assert.match(turkish, />Yedek</);
+  assert.match(turkish, /Listeyi yükle/);
+  assert.match(turkish, /Dosya seç ve kur/);
+  assert.match(turkish, />EN</);
+
+  const english = renderApp(App, true, 'en');
+  assert.match(english, /Scan now/);
+  assert.match(english, />Store</);
+  assert.match(english, /Installed apps/);
+  assert.match(english, /Choose file and install/);
+  assert.doesNotMatch(english, /Şimdi tara/);
+  assert.match(english, />TR</);
+});
+
+test('every interface text exists in Turkish and English', async () => {
+  const { MESSAGES, translate } = loadModuleSync(uiPath('i18n.js'));
+  assert.deepEqual(Object.keys(MESSAGES.en).sort(), Object.keys(MESSAGES.tr).sort());
+  assert.equal(translate('en', 'filter.shown', { shown: 2, total: 5 }), 'Showing 2 of 5');
+  assert.equal(translate('de', 'hero.scan'), 'Şimdi tara');
+});
+
+test('developer tools show the newest version and the right action for each tool', async () => {
+  const DeveloperTools = await loadComponent('components/DeveloperTools.jsx');
+  const markup = renderToStaticMarkup(React.createElement(DeveloperTools, {
+    tools: [
+      { id: 'node', name: 'Node.js', installed: true, version: '22.11.0' },
+      { id: 'npm', name: 'npm', installed: true, version: '10.9.0' },
+      { id: 'git', name: 'Git', installed: true, version: '2.51.2' },
+      { id: 'java', name: 'Java', installed: false, version: null },
+    ],
+    latest: {
+      checkedAt: '2026-12-12T10:00:00.000Z',
+      results: {
+        node: { latest: '24.11.0', outdated: true, error: null },
+        npm: { latest: '11.6.2', outdated: true, error: null },
+        git: { latest: '2.51.2', outdated: false, error: null },
+        java: { latest: '25', outdated: null, error: null },
+      },
+    },
+    onCheckLatest() {},
+    onSelfUpdate() {},
+    onOpenDownload() {},
+  }));
+  assert.match(markup, /Yeni sürüm: 24\.11\.0/);
+  assert.match(markup, /Güncel · 2\.51\.2/);
+  assert.match(markup, /En son sürümleri denetle/);
+  assert.equal((markup.match(/>Güncelle</g) || []).length, 1, 'only npm updates itself');
+  assert.equal((markup.match(/İndirme sayfası/g) || []).length, 2, 'outdated Node.js and missing Java link to downloads');
+  assert.match(markup, /is-outdated/);
+});
+
+test('store, installed apps and backup panels render their actions', async () => {
+  const StorePanel = await loadComponent('components/StorePanel.jsx');
+  const store = renderToStaticMarkup(React.createElement(StorePanel, {
+    results: [
+      { key: 'winget:Git.Git', id: 'Git.Git', name: 'Git', version: '2.51.2', source: 'winget' },
+      { key: 'msstore:XP9KHM4BK9FZ7Q', id: 'XP9KHM4BK9FZ7Q', name: 'Visual Studio Code', version: 'Unknown', source: 'msstore' },
+    ],
+    installingKey: 'winget:Git.Git',
+    onSearch() {},
+    onInstall() {},
+  }));
+  assert.match(store, /Kuruluyor…/);
+  assert.match(store, />Kur</);
+  assert.match(store, /Microsoft Store/);
+  assert.match(store, /lisans sözleşmesi/);
+  assert.match(renderToStaticMarkup(React.createElement(StorePanel, { results: [] })), /Sonuç bulunamadı/);
+
+  const InstalledApps = await loadComponent('components/InstalledApps.jsx');
+  const installed = renderToStaticMarkup(React.createElement(InstalledApps, {
+    list: {
+      truncated: 1,
+      packages: [
+        { key: 'winget:Git.Git', id: 'Git.Git', name: 'Git', version: '2.50.0', available: '2.51.2', source: 'winget' },
+        { key: 'local:ARP\\Machine\\X64\\Game', id: 'ARP\\Machine\\X64\\Game', name: 'Game', version: '1.0', available: '', source: '' },
+      ],
+    },
+    onLoad() {},
+    onUninstall() {},
+  }));
+  assert.match(installed, /Listeyi yenile/);
+  assert.match(installed, /Güncelleme var: 2\.51\.2/);
+  assert.match(installed, />Yerel</);
+  assert.equal((installed.match(/>Kaldır</g) || []).length, 2);
+  assert.match(installed, /1 uygulamanın kimliği kısaltıldığı/);
+
+  const BackupPanel = await loadComponent('components/BackupPanel.jsx');
+  const backup = renderToStaticMarkup(React.createElement(BackupPanel, { running: 'export', onExport() {}, onImport() {} }));
+  assert.match(backup, /Kaydediliyor…/);
+  assert.match(backup, /Dosya seç ve kur/);
 });

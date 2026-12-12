@@ -1,7 +1,7 @@
 {
   "name": "hexpulse",
   "productName": "HexPulse",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Windows desktop app that keeps apps, package managers and developer tools up to date with one click.",
   "author": "an1lbayram",
