@@ -26,6 +26,7 @@ async function loadApp() {
     './components/DeveloperTools.jsx': await loadComponent('components/DeveloperTools.jsx'),
     './components/OperationStatus.jsx': await loadComponent('components/OperationStatus.jsx'),
     './components/UpdatesTable.jsx': await loadComponent('components/UpdatesTable.jsx'),
+    './components/CreditLink.jsx': await loadComponent('components/CreditLink.jsx'),
   });
 }
 
@@ -97,7 +98,9 @@ test('application renders the initial scan and maintenance dashboard', async () 
   assert.match(markup, /Şimdi tara/);
   assert.match(markup, /Güncellemeler/);
   assert.match(markup, /Geliştirici araçları/);
-  assert.match(markup, /&lt;Created by an1lbayram\/&gt;/);
+  assert.match(markup, /Created by <span class="credit-name">an1lbayram<\/span>/);
+  assert.match(markup, /data-testid="credit-link-header"/);
+  assert.match(markup, /data-testid="credit-link-footer"/);
   assert.match(markup, /href="https:\/\/an1lbayram\.vercel\.app"/);
   assert.match(markup, /aria-label="Sayfanın başına dön"/);
   assert.match(markup, /scroll-up-button/);

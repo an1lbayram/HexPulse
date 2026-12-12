@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { IPC_CHANNELS } = require('./utils/ipcChannels');
@@ -12,6 +12,14 @@ const rendererPath = join(currentDirectory, '..', 'dist', 'index.html');
 let mainWindow;
 let latestScan = null;
 let operationRunning = false;
+
+function isCreditUrl(url) {
+  try {
+    return new URL(url).origin === 'https://an1lbayram.vercel.app';
+  } catch {
+    return false;
+  }
+}
 
 function sendProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_CHANNELS.TOOLS_PROGRESS, payload);
@@ -88,7 +96,10 @@ function createWindow() {
     },
   });
 
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isCreditUrl(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
     let allowed = false;
     try {

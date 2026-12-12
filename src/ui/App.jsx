@@ -3,6 +3,7 @@ import ActivityLog from './components/ActivityLog.jsx';
 import DeveloperTools from './components/DeveloperTools.jsx';
 import OperationStatus from './components/OperationStatus.jsx';
 import UpdatesTable from './components/UpdatesTable.jsx';
+import CreditLink from './components/CreditLink.jsx';
 
 function getErrorMessage(error) {
   return error instanceof Error ? error.message : 'Beklenmeyen bir hata oluştu.';
@@ -133,15 +134,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true">H</span>
           <div className="brand-copy">
             <a className="brand-name" href="#" aria-label="HexPulse ana sayfa">HexPulse</a>
-            <a
-              className="creator-link"
-              href="https://an1lbayram.vercel.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Created by an1lbayram"
-            >
-              &lt;Created by an1lbayram/&gt;
-            </a>
+            <CreditLink placement="header" />
           </div>
         </div>
         <span className="version-pill">Sürüm {version}</span>
@@ -199,6 +192,7 @@ export default function App() {
         <footer className="app-footer">
           <span>HexPulse · Yerel sistem bakım aracı</span>
           <span>Winget yönetici onayı gerektirebilir</span>
+          <CreditLink placement="footer" live />
         </footer>
       </div>
       <button
