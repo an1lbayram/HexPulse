@@ -12,9 +12,9 @@ export default function CreditLink({ placement = 'footer', live = false, onOpen 
 
   useEffect(() => {
     const el = ref.current;
-    if (!live || !el || typeof IntersectionObserver === 'undefined') return undefined;
+    if (!live || !el || !('IntersectionObserver' in window)) return undefined;
     if (!window.matchMedia || !window.matchMedia('(hover: none)').matches) return undefined;
-    const observer = new IntersectionObserver(
+    const observer = new window.IntersectionObserver(
       ([entry]) => el.classList.toggle('is-live', entry.isIntersecting),
       { threshold: 0.6 },
     );
