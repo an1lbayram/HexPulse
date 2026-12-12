@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { isValidPackageId, validateWingetUpgrade } = require('../../src/core/security');
+const { isValidPackageId, validateWingetUpgrade, buildWingetUpgradeArgs } = require('../../src/core/security');
 const { IPC_CHANNELS, INVOKE_CHANNELS } = require('../../src/utils/ipcChannels');
 
 test('winget package IDs reject shell metacharacters and oversized values', () => {
@@ -13,10 +13,16 @@ test('winget package IDs reject shell metacharacters and oversized values', () =
 });
 
 test('winget validation accepts only the exact fixed-argument upgrade command', () => {
-  const validArgs = ['upgrade', '--id', 'Publisher.Product', '--exact', '--accept-source-agreements', '--disable-interactivity'];
-  assert.equal(validateWingetUpgrade('Publisher.Product', validArgs), process.platform === 'win32');
-  assert.equal(validateWingetUpgrade('Publisher.Product', [...validArgs, '& whoami']), false);
-  assert.equal(validateWingetUpgrade('Other.Product', validArgs), false);
+  const validArgs = [
+    'upgrade', '--id', 'Publisher.Product', '--exact', '--silent',
+    '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity',
+  ];
+  assert.deepEqual(buildWingetUpgradeArgs('Publisher.Product'), validArgs);
+  assert.equal(validateWingetUpgrade('Publisher.Product', validArgs, 'win32'), true);
+  assert.equal(validateWingetUpgrade('Publisher.Product', validArgs, 'linux'), false);
+  assert.equal(validateWingetUpgrade('Publisher.Product', [...validArgs, '& whoami'], 'win32'), false);
+  assert.equal(validateWingetUpgrade('Publisher.Product', validArgs.filter((arg) => arg !== '--silent'), 'win32'), false);
+  assert.equal(validateWingetUpgrade('Other.Product', validArgs, 'win32'), false);
 });
 
 test('renderer invoke channels exclude progress events and contain no duplicates', () => {

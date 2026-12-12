@@ -11,7 +11,14 @@ function formatDuration(milliseconds) {
   return remainingMinutes ? `${hours} sa ${remainingMinutes} dk` : `${hours} sa`;
 }
 
-export default function OperationStatus({ busy, progress, summary, completedUpdates = [] }) {
+export default function OperationStatus({
+  busy,
+  progress,
+  summary,
+  completedUpdates = [],
+  onCancel,
+  cancelling = false,
+}) {
   const [now, setNow] = useState(Date.now());
   const isUpdate = Boolean(progress?.phase?.startsWith('update'));
 
@@ -68,7 +75,14 @@ export default function OperationStatus({ busy, progress, summary, completedUpda
             <p>{statusMessage}</p>
           </div>
         </div>
-        {percent !== null && <span className="progress-number">{percent}%</span>}
+        <div className="operation-actions">
+          {percent !== null && <span className="progress-number">{percent}%</span>}
+          {busy && onCancel && (
+            <button className="button button-danger" type="button" onClick={onCancel} disabled={cancelling}>
+              {cancelling ? 'İptal ediliyor…' : 'İptal et'}
+            </button>
+          )}
+        </div>
       </div>
       {busy && (
         <div
@@ -116,6 +130,7 @@ export default function OperationStatus({ busy, progress, summary, completedUpda
         <div className={`result-summary ${summary.failed ? 'has-errors' : ''}`}>
           <strong>{summary.succeeded} başarılı</strong>
           <span>{summary.failed} başarısız</span>
+          {summary.cancelled > 0 && <span>{summary.cancelled} iptal edildi</span>}
           {summary.errors?.map((item) => (
             <p key={item.packageId}>{item.packageId}: {item.error}</p>
           ))}

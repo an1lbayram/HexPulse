@@ -12,6 +12,7 @@ const rendererPath = join(currentDirectory, '..', 'dist', 'index.html');
 let mainWindow;
 let latestScan = null;
 let operationRunning = false;
+let updateController = null;
 
 function isCreditUrl(url) {
   try {
@@ -66,17 +67,30 @@ function registerIpcHandlers() {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) throw new Error('Güncelleme seçimi geçersiz.');
     if (!latestScan) throw new Error('Önce tarama yapın.');
     operationRunning = true;
+    updateController = new AbortController();
     try {
       const result = await updateTools(ids, {
         candidates: latestScan.updates,
         onProgress: sendProgress,
+        signal: updateController.signal,
       });
       return result;
     } catch (error) {
       logger.error('Update request failed', error.message);
       sendProgress({ phase: 'error', message: error.message });
       throw new Error(error.message || 'Güncelleme başarısız oldu.');
-    } finally { operationRunning = false; }
+    } finally {
+      operationRunning = false;
+      updateController = null;
+    }
+  });
+  ipcMain.handle(IPC_CHANNELS.TOOLS_CANCEL, (event) => {
+    if (!isTrustedRenderer(event)) throw new Error('Unauthorized IPC sender.');
+    if (!updateController || updateController.signal.aborted) return { cancelled: false };
+    logger.warn('Update batch cancelled by user.');
+    sendProgress({ phase: 'update-cancelling', message: 'İptal isteniyor; çalışan paket durduruluyor…' });
+    updateController.abort();
+    return { cancelled: true };
   });
 }
 

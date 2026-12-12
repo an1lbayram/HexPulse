@@ -5,14 +5,29 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
+// Winget flags for an unattended upgrade: no installer UI and no prompt for
+// source or package agreements. Without --accept-package-agreements, packages
+// that ship a license are rejected under --disable-interactivity.
+const WINGET_UPGRADE_FLAGS = Object.freeze([
+  '--exact',
+  '--silent',
+  '--accept-package-agreements',
+  '--accept-source-agreements',
+  '--disable-interactivity',
+]);
+
 function isValidPackageId(id) {
   return typeof id === 'string' && id.length <= 200 && /^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(id);
 }
 
-function validateWingetUpgrade(id, args) {
-  return os.platform() === 'win32' && isValidPackageId(id) && Array.isArray(args) &&
-    args.length === 6 && args[0] === 'upgrade' && args[1] === '--id' && args[2] === id &&
-    args[3] === '--exact' && args[4] === '--accept-source-agreements' && args[5] === '--disable-interactivity';
+function buildWingetUpgradeArgs(id) {
+  return ['upgrade', '--id', id, ...WINGET_UPGRADE_FLAGS];
+}
+
+function validateWingetUpgrade(id, args, platform = os.platform()) {
+  if (platform !== 'win32' || !isValidPackageId(id) || !Array.isArray(args)) return false;
+  const expected = buildWingetUpgradeArgs(id);
+  return args.length === expected.length && expected.every((value, index) => args[index] === value);
 }
 
 async function isRunningAsAdmin() {
@@ -21,4 +36,10 @@ async function isRunningAsAdmin() {
   catch { return false; }
 }
 
-module.exports = { isValidPackageId, validateWingetUpgrade, isRunningAsAdmin };
+module.exports = {
+  WINGET_UPGRADE_FLAGS,
+  isValidPackageId,
+  buildWingetUpgradeArgs,
+  validateWingetUpgrade,
+  isRunningAsAdmin,
+};

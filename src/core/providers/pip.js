@@ -1,6 +1,7 @@
 'use strict';
 
 const { runTool, isPackageName } = require('./command');
+const TOOLS = require('../../config/tools');
 
 function parseOutdated(output) {
   const parsed = JSON.parse(output || '[]');
@@ -23,11 +24,14 @@ async function scan() {
   return { provider: 'pip', updates: parseOutdated(stdout), inventory: [] };
 }
 
-async function update(candidate) {
+async function update(candidate, { signal } = {}) {
   if (!candidate || candidate.provider !== 'pip' || !isPackageName(candidate.packageId)) {
     throw new Error('pip güncelleme hedefi geçersiz.');
   }
-  const { stdout, stderr } = await runTool('pip', ['-m', 'pip', 'install', '--upgrade', candidate.packageId]);
+  const { stdout, stderr } = await runTool('pip', ['-m', 'pip', 'install', '--upgrade', candidate.packageId], {
+    timeout: TOOLS.pip.updateTimeout,
+    signal,
+  });
   return { provider: 'pip', packageId: candidate.packageId, success: true, output: `${stdout}\n${stderr}`.trim() };
 }
 

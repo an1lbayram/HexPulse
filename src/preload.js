@@ -5,12 +5,14 @@ const IPC_CHANNELS = Object.freeze({
   APP_GET_VERSION: 'app:get-version',
   TOOLS_SCAN: 'tools:scan',
   TOOLS_UPDATE: 'tools:update',
+  TOOLS_CANCEL: 'tools:cancel',
   TOOLS_PROGRESS: 'tools:progress',
 });
 const INVOKE_CHANNELS = Object.freeze([
   IPC_CHANNELS.APP_GET_VERSION,
   IPC_CHANNELS.TOOLS_SCAN,
   IPC_CHANNELS.TOOLS_UPDATE,
+  IPC_CHANNELS.TOOLS_CANCEL,
 ]);
 
 const allowedChannels = new Set(INVOKE_CHANNELS);
@@ -30,6 +32,7 @@ contextBridge.exposeInMainWorld('hexpulse', Object.freeze({
   tools: Object.freeze({
     scan: () => invoke(IPC_CHANNELS.TOOLS_SCAN),
     update: (ids) => invoke(IPC_CHANNELS.TOOLS_UPDATE, ids),
+    cancel: () => invoke(IPC_CHANNELS.TOOLS_CANCEL),
     onProgress: (listener) => {
       if (typeof listener !== 'function') throw new TypeError('Progress listener must be a function.');
       const wrapped = (_event, payload) => listener(payload);

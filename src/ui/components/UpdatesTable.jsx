@@ -22,7 +22,7 @@ export default function UpdatesTable({
           <span className="section-icon icon-green" aria-hidden="true">↻</span>
           <div>
             <h2>Güncellemeler</h2>
-            <p>Winget paketleriniz için bulunan yeni sürümler</p>
+            <p>Winget, Chocolatey, npm ve pip için bulunan yeni sürümler. pip paketleri varsayılan olarak seçilmez.</p>
           </div>
         </div>
         <button className="button button-primary" onClick={onUpdate} disabled={!selectedSet.size || busy}>

@@ -8,6 +8,8 @@ HexPulse, Windows 10 ve Windows 11 için geliştirilmiş bir Electron masaüstü
 - Winget, Chocolatey, global npm paketleri ve pip paketlerindeki güncellemeleri tek listede gösterme
 - Güncelleme sırasında etkin paketi, paket yüzdesini, toplam ilerlemeyi ve tahmini bitişi izleme
 - İşlem sonuçlarını ve günlük kayıtlarını takip etme
+- Çalışan güncellemeyi **İptal et** düğmesiyle durdurma; yarım kalan paket durdurulur, sıradakiler atlanır
+- Winget paketlerini sessiz kurulumla ve lisans sözleşmelerini otomatik kabul ederek güncelleme; 30 dakikada bitmeyen işlemi durdurma
 
 > Araçların kendileri kurulum ve sürüm olarak listelenir; paket güncellemeleri Winget, Chocolatey, global npm ve geçerli Python ortamındaki pip üzerinden bulunur. VS Code eklentileri listelenir, ancak CLI güncel olmayan eklentileri tek tek bildirmediğinden güncellemeleri ayrı satır olarak sunulmaz.
 
@@ -27,8 +29,8 @@ git clone https://github.com/an1lbayram/HexPulse.git; Set-Location HexPulse; npm
 
 ## Kullanım
 
-1. **Şimdi tara** seçeneğiyle Winget taramasını başlatın.
-2. Listelenen paketleri inceleyip güncellemek istediklerinizi seçin.
+1. **Şimdi tara** seçeneğiyle Winget, Chocolatey, npm ve pip taramasını başlatın.
+2. Listelenen paketleri inceleyip güncellemek istediklerinizi seçin. pip paketleri, global Python ortamındaki diğer paketleri bozabileceği için varsayılan olarak seçilmez. Chocolatey'de sabitlenmiş (pinned) paketler listelenmez.
 3. **Seçilenleri güncelle** seçeneğiyle işlemi başlatın.
 4. İlerleme ve sonuçları işlem günlüğünden takip edin.
 
@@ -53,3 +55,7 @@ Vercel Web Analytics ve Speed Insights yalnızca Vercel üzerinde oluşturulan w
 - `src/core/`, `src/config/`: Tarama, güncelleme, sağlayıcılar ve yapılandırma
 - `src/ui/`: React arayüzü ve bileşenleri
 - `tests/`: Birim, bileşen ve entegrasyon testleri
+
+## Lisans
+
+Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.

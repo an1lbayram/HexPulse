@@ -1,7 +1,7 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
-const { validateWingetUpgrade, isValidPackageId } = require('./security');
+const { buildWingetUpgradeArgs, validateWingetUpgrade, isValidPackageId } = require('./security');
 const { updateProvider } = require('./providers');
 const logger = require('./logger');
 
@@ -14,14 +14,47 @@ function isValidUpdateCandidate(candidate) {
     && candidate.id === `${candidate.provider}:${candidate.packageId}`;
 }
 
-function runWingetUpdate(packageId, onProgress = () => {}, packageName = packageId) {
-  const args = ['upgrade', '--id', packageId, '--exact', '--accept-source-agreements', '--disable-interactivity'];
+const WINGET_UPDATE_TIMEOUT_MS = 30 * 60 * 1000;
+// APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE (0x8A15002B): nothing newer to
+// install for this package, so it is already current. Node may report it
+// signed or unsigned depending on the platform.
+const WINGET_NOT_APPLICABLE_CODES = new Set([0x8A15002B, 0x8A15002B - 0x100000000]);
+
+function cancelledError() {
+  const error = new Error('İşlem iptal edildi.');
+  error.cancelled = true;
+  return error;
+}
+
+function runWingetUpdate(packageId, onProgress = () => {}, packageName = packageId, {
+  signal,
+  timeoutMs = WINGET_UPDATE_TIMEOUT_MS,
+} = {}) {
+  const args = buildWingetUpgradeArgs(packageId);
   if (!validateWingetUpgrade(packageId, args)) return Promise.reject(new Error('Güncelleme komutu güvenlik denetiminden geçmedi.'));
+  if (signal?.aborted) return Promise.reject(cancelledError());
   return new Promise((resolve, reject) => {
     logger.info(`Starting winget update: ${packageId}`);
     const child = spawn('winget.exe', args, { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let settled = false;
     let stderr = '';
+    let stopReason = null;
+    const stop = (reason) => {
+      if (settled || stopReason) return;
+      stopReason = reason;
+      logger.warn(`Stopping winget update (${reason}): ${packageId}`);
+      try { child.kill(); } catch { /* the process may already be gone */ }
+    };
+    const timer = setTimeout(() => stop('timeout'), timeoutMs);
+    const onAbort = () => stop('cancel');
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      callback(value);
+    };
     const forward = (stream, level) => stream.on('data', (chunk) => {
       const text = chunk.toString('utf8');
       if (level === 'error') stderr += text;
@@ -42,28 +75,29 @@ function runWingetUpdate(packageId, onProgress = () => {}, packageName = package
     forward(child.stdout, 'info');
     forward(child.stderr, 'error');
     child.once('error', (error) => {
-      if (settled) return;
-      settled = true;
       logger.error(`Winget failed to start for ${packageId}`, error.message);
-      reject(error);
+      finish(reject, error);
     });
     child.once('close', (code) => {
-      if (settled) return;
-      settled = true;
-      if (code === 0) {
-        logger.info(`Winget update completed: ${packageId}`);
-        resolve({ packageId, success: true, code });
+      if (stopReason === 'cancel') {
+        finish(reject, cancelledError());
+      } else if (stopReason === 'timeout') {
+        const minutes = Math.round(timeoutMs / 60000);
+        finish(reject, new Error(`Winget ${minutes} dakika içinde bitmedi ve durduruldu.`));
+      } else if (code === 0 || WINGET_NOT_APPLICABLE_CODES.has(code)) {
+        logger.info(`Winget update completed: ${packageId} (code ${code})`);
+        finish(resolve, { packageId, success: true, code, alreadyCurrent: code !== 0 });
       } else {
         const error = new Error((stderr.trim() || `Winget çıkış kodu: ${code}`).slice(-1200));
         error.code = code;
         logger.error(`Winget update failed: ${packageId}`, error.message);
-        reject(error);
+        finish(reject, error);
       }
     });
   });
 }
 
-async function updateTools(packageIds, { onProgress = () => {}, candidates } = {}) {
+async function updateTools(packageIds, { onProgress = () => {}, candidates, signal } = {}) {
   const requested = Array.isArray(packageIds) ? [...new Set(packageIds)] : [];
   if (!requested.length || requested.length > 200) throw new Error('Güncellenecek paket seçimi geçersiz.');
   const candidatesById = new Map((candidates || [])
@@ -78,6 +112,10 @@ async function updateTools(packageIds, { onProgress = () => {}, candidates } = {
     const candidate = valid[index];
     const { packageId, provider } = candidate;
     const packageName = candidate.name || packageId;
+    if (signal?.aborted) {
+      results.push({ packageId, success: false, cancelled: true, error: 'İptal edildiği için atlandı.' });
+      continue;
+    }
     onProgress({
       phase: 'update-start',
       packageId,
@@ -92,11 +130,17 @@ async function updateTools(packageIds, { onProgress = () => {}, candidates } = {
     });
     try {
       const result = provider === 'winget'
-        ? await runWingetUpdate(packageId, onProgress, packageName)
-        : await updateProvider(provider, candidate);
+        ? await runWingetUpdate(packageId, onProgress, packageName, { signal })
+        : await updateProvider(provider, candidate, { signal });
       results.push({ ...result, packageId, success: result.success === true });
     } catch (error) {
-      results.push({ packageId, success: false, error: error.message });
+      const cancelled = error.cancelled === true || error.name === 'AbortError' || signal?.aborted === true;
+      results.push({
+        packageId,
+        success: false,
+        ...(cancelled ? { cancelled: true } : {}),
+        error: cancelled ? 'İşlem iptal edildi.' : error.message,
+      });
     }
     onProgress({
       phase: 'update-item-complete',
@@ -114,10 +158,11 @@ async function updateTools(packageIds, { onProgress = () => {}, candidates } = {
   const summary = {
     results,
     succeeded: results.filter((item) => item.success).length,
-    failed: results.filter((item) => !item.success).length,
-    errors: results.filter((item) => !item.success).map(({ packageId, error }) => ({ packageId, error })),
+    failed: results.filter((item) => !item.success && !item.cancelled).length,
+    cancelled: results.filter((item) => item.cancelled).length,
+    errors: results.filter((item) => !item.success && !item.cancelled).map(({ packageId, error }) => ({ packageId, error })),
   };
-  logger.info(`Update batch complete: ${summary.succeeded} succeeded, ${summary.failed} failed.`);
+  logger.info(`Update batch complete: ${summary.succeeded} succeeded, ${summary.failed} failed, ${summary.cancelled} cancelled.`);
   onProgress({
     phase: 'update-complete',
     ...summary,
@@ -128,9 +173,11 @@ async function updateTools(packageIds, { onProgress = () => {}, candidates } = {
     startedAt,
     packageId: null,
     packageName: null,
-    message: `${summary.succeeded} başarılı, ${summary.failed} başarısız.`,
+    message: summary.cancelled
+      ? `${summary.succeeded} başarılı, ${summary.failed} başarısız, ${summary.cancelled} iptal edildi.`
+      : `${summary.succeeded} başarılı, ${summary.failed} başarısız.`,
   });
   return summary;
 }
 
-module.exports = { runWingetUpdate, updateTools };
+module.exports = { runWingetUpdate, updateTools, WINGET_UPDATE_TIMEOUT_MS };

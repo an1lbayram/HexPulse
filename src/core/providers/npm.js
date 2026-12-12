@@ -1,6 +1,7 @@
 'use strict';
 
 const { runTool, isPackageName } = require('./command');
+const TOOLS = require('../../config/tools');
 
 function parseOutdated(output) {
   const parsed = JSON.parse(output || '{}');
@@ -19,11 +20,14 @@ async function scan() {
   return { provider: 'npm', updates: parseOutdated(stdout), inventory: [] };
 }
 
-async function update(candidate) {
+async function update(candidate, { signal } = {}) {
   if (!candidate || candidate.provider !== 'npm' || !isPackageName(candidate.packageId)) {
     throw new Error('npm güncelleme hedefi geçersiz.');
   }
-  const { stdout, stderr } = await runTool('npm', ['install', '--global', `${candidate.packageId}@latest`]);
+  const { stdout, stderr } = await runTool('npm', ['install', '--global', `${candidate.packageId}@latest`], {
+    timeout: TOOLS.npm.updateTimeout,
+    signal,
+  });
   return { provider: 'npm', packageId: candidate.packageId, success: true, output: `${stdout}\n${stderr}`.trim() };
 }
 

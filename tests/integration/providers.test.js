@@ -45,7 +45,7 @@ test('Chocolatey provider parses outdated packages and upgrades only the selecte
   const calls = [];
   const runTool = async (tool, args) => {
     calls.push({ tool, args });
-    if (args[0] === 'outdated') return { stdout: 'git.install|2.45.0|2.46.0|false\n', stderr: '' };
+    if (args[0] === 'outdated') return { stdout: 'git.install|2.45.0|2.46.0|false\nnodejs|20.0.0|22.0.0|true\n', stderr: '' };
     return { stdout: 'updated', stderr: '' };
   };
   const choco = loadProvider('../../src/core/providers/choco', runTool);

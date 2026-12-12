@@ -37,7 +37,13 @@ test('preload exposes only named invokes and removes its wrapped progress listen
     IPC_CHANNELS.TOOLS_UPDATE,
     ['winget:Publisher.Product'],
   ]);
-  assert.deepEqual(INVOKE_CHANNELS, [IPC_CHANNELS.APP_GET_VERSION, IPC_CHANNELS.TOOLS_SCAN, IPC_CHANNELS.TOOLS_UPDATE]);
+  assert.deepEqual(await exposed.value.tools.cancel(), [IPC_CHANNELS.TOOLS_CANCEL]);
+  assert.deepEqual(INVOKE_CHANNELS, [
+    IPC_CHANNELS.APP_GET_VERSION,
+    IPC_CHANNELS.TOOLS_SCAN,
+    IPC_CHANNELS.TOOLS_UPDATE,
+    IPC_CHANNELS.TOOLS_CANCEL,
+  ]);
 
   const received = [];
   const unsubscribe = exposed.value.tools.onProgress((payload) => received.push(payload));
