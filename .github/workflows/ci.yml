@@ -26,6 +26,33 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  package:
+    name: Windows installer
+    runs-on: windows-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run make
+      - name: Smoke test the packaged app
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath "out/HexPulse-win32-x64/HexPulse.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw "HexPulse exited early with code $($app.ExitCode)" }
+          Stop-Process -Id $app.Id -Force
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: HexPulse-Setup-${{ github.sha }}
+          path: out/make/squirrel.windows/x64/HexPulse-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
   dependency-audit:
     runs-on: ubuntu-latest
     # Reports advisories in production dependencies without blocking merges.

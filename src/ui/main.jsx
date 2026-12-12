@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import App from './App.jsx';
+import Landing from './Landing.jsx';
 import '../index.css';
 
 const rootElement = document.getElementById('root');
@@ -14,7 +15,7 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <React.StrictMode>
     <>
-      <App />
+      {import.meta.env.VERCEL ? <Landing /> : <App />}
       {import.meta.env.VERCEL && (
         <>
           <Analytics />

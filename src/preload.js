@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 // Sandboxed preloads cannot require local modules, so keep these in sync with utils/ipcChannels.js.
 const IPC_CHANNELS = Object.freeze({
   APP_GET_VERSION: 'app:get-version',
+  APP_GET_ADMIN_STATUS: 'app:get-admin-status',
+  APP_RELAUNCH_AS_ADMIN: 'app:relaunch-as-admin',
   TOOLS_SCAN: 'tools:scan',
   TOOLS_UPDATE: 'tools:update',
   TOOLS_CANCEL: 'tools:cancel',
@@ -10,6 +12,8 @@ const IPC_CHANNELS = Object.freeze({
 });
 const INVOKE_CHANNELS = Object.freeze([
   IPC_CHANNELS.APP_GET_VERSION,
+  IPC_CHANNELS.APP_GET_ADMIN_STATUS,
+  IPC_CHANNELS.APP_RELAUNCH_AS_ADMIN,
   IPC_CHANNELS.TOOLS_SCAN,
   IPC_CHANNELS.TOOLS_UPDATE,
   IPC_CHANNELS.TOOLS_CANCEL,
@@ -28,6 +32,8 @@ function invoke(channel, ...args) {
 contextBridge.exposeInMainWorld('hexpulse', Object.freeze({
   app: Object.freeze({
     getVersion: () => invoke(IPC_CHANNELS.APP_GET_VERSION),
+    getAdminStatus: () => invoke(IPC_CHANNELS.APP_GET_ADMIN_STATUS),
+    relaunchAsAdmin: () => invoke(IPC_CHANNELS.APP_RELAUNCH_AS_ADMIN),
   }),
   tools: Object.freeze({
     scan: () => invoke(IPC_CHANNELS.TOOLS_SCAN),
